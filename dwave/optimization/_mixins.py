@@ -15,7 +15,6 @@
 from __future__ import annotations
 
 import abc
-import contextlib
 import dataclasses
 import fractions
 import json
@@ -36,6 +35,7 @@ from dwave.optimization.utilities import (
 
 if typing.TYPE_CHECKING:
     import collections.abc
+    import io
     import os
     import types
 
@@ -1293,8 +1293,7 @@ class _StatesMixin:
     @abc.abstractmethod
     def _result_hook(self, result_hook: typing.Callable[[Model, T], None] | None): ...
 
-    @contextlib.contextmanager
-    def to_file(self, **kwargs) -> typing.Generator[typing.BinaryIO]:
+    def to_file(self, **kwargs) -> io.BufferedRandom:
         """Serialize the states to a new file-like object.
 
         Examples:
@@ -1325,7 +1324,15 @@ class _StatesMixin:
             :meth:`~dwave.optimization.model.Model.to_file` Saves a model
             into a file
         """
-        with tempfile.TemporaryFile(mode="w+b") as file:
+        file = tempfile.TemporaryFile(mode="w+b")  # noqa: SIM115
+
+        # into_file can raise an exception, in which case we close off the
+        # tempfile before returning
+        try:
             self.into_file(file, **kwargs)
-            file.seek(0)
-            yield file
+        except Exception:
+            file.close()
+            raise
+
+        file.seek(0)
+        return file
