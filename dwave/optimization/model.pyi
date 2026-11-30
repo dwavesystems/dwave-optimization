@@ -17,10 +17,19 @@ import typing
 
 import numpy
 
-from dwave.optimization import Model, symbols
-from dwave.optimization._mixins import ArrayInfo, _ArraySymbolMixin, _StatesMixin, _SymbolMixin
+from dwave.optimization import symbols
+from dwave.optimization._mixins import (
+    ArrayInfo,
+    _ArraySymbolMixin,
+    _ModelMixin,
+    _StatesMixin,
+    _SymbolMixin,
+)
 
-class _Graph:
+DEFAULT_SERIALIZATION_VERSION: tuple[int, int]
+KNOWN_SERIALIZATION_VERSIONS: list[tuple[int, int]]
+
+class Model(_ModelMixin):
     def __init__(self) -> typing.NoReturn: ...
     def add_constraint(self, value: ArraySymbol) -> ArraySymbol: ...
     def decision_state_size(self) -> int: ...
@@ -43,6 +52,8 @@ class _Graph:
     def objective(self, value: ArraySymbol): ...
     def remove_redundant_symbols(self, time_limit_s: float | None = None) -> int: ...
     def remove_unused_symbols(self) -> int: ...
+    @property
+    def states(self) -> States: ...
     def state_size(self) -> int: ...
     def unlock(self) -> None: ...
 

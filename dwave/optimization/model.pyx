@@ -12,6 +12,20 @@
 #    See the License for the specific language governing permissions and
 #    limitations under the License.
 
+"""Non-linear Model implementation.
+
+Nonlinear models are especially suited for use with decision variables that
+represent a common logic, such as subsets of choices or permutations of ordering.
+
+For example, in a
+`traveling salesperson problem <https://en.wikipedia.org/wiki/Travelling_salesman_problem>`_
+permutations of the variables representing cities can signify the order of the
+route being optimized and in a
+`knapsack problem <https://en.wikipedia.org/wiki/Knapsack_problem>`_ the
+variables representing items can be divided into subsets of packed and not
+packed.
+"""
+
 import fractions
 import json
 import tempfile
@@ -37,12 +51,15 @@ from dwave.optimization.libcpp cimport dynamic_cast_ptr
 from dwave.optimization.libcpp.array cimport broadcast_shapes
 from dwave.optimization._mixins import (
     _ArraySymbolMixin,
+    _ModelMixin,
     _StatesMixin,
     _SymbolMixin,
     ArrayInfo,
     ArraySizeInfo,
+    KNOWN_SERIALIZATION_VERSIONS,
+    DEFAULT_SERIALIZATION_VERSION,
 )
-from dwave.optimization.utilities import _file_object_arg
+from dwave.optimization.utilities import _file_object_arg, _locked
 
 __all__ = []
 
@@ -60,7 +77,7 @@ cdef void _register(object cls, const type_info& typeinfo):
     _cpp_type_to_python[type_index(typeinfo)] = <PyObject*>(cls)
 
 
-cdef object symbol_from_ptr(_Graph model, Node* node_ptr):
+cdef object symbol_from_ptr(Model model, Node* node_ptr):
     """Create a Python/Cython symbol from a C++ Node*."""
 
     # If it's null, either after the cast of just as given, then we can't get a symbol from it
@@ -87,25 +104,68 @@ cdef class _Empty:
     pass
 
 
-cdef class _Graph:
-    """A ``_Graph`` is a class that manages a C++ ``dwave::optimization::Graph``.
+cdef class Model(_Empty, _ModelMixin):
+    """Nonlinear model.
 
-    It is not intended for a user to use ``_Graph`` directly. Rather, classes
-    may inherit from ``_Graph``.
+    The nonlinear model represents a general optimization problem with an
+    :term:`objective function` and/or :term:`constraints <constraint>` over
+    variables of various types.
+
+    The :class:`.Model` class can contain this model and its methods provide
+    convenient utilities for working with representations of a problem.
+
+    Examples:
+        This example creates a model for a
+        :class:`flow-shop-scheduling <dwave.optimization.generators.flow_shop_scheduling>`
+        problem with two jobs on three machines.
+
+        >>> from dwave.optimization.generators import flow_shop_scheduling
+        >>>
+        >>> processing_times = [[10, 5, 7], [20, 10, 15]]
+        >>> model = flow_shop_scheduling(processing_times=processing_times)
     """
+
+    states: States
+    """States of the model.
+
+    The :ref:`States <opt_model_construction_nl_states>` class represents
+    assignments of values to a symbol.
+
+    Examples:
+        This example resizes the :class:`~dwave.optimization.states.States`
+        class of a simple model to enable the setting of a binary variable. It
+        then clears the set state and the allocated memory.
+
+        >>> from dwave.optimization.model import Model
+        >>> model = Model()
+        >>> x = model.binary((2, 2))
+        >>> model.states.resize(1)
+        >>> with model.lock():
+        ...     x.set_state(0, [[0, 0], [1, 0]])
+        >>> model.states.clear()
+        >>> model.states.size()
+        0
+
+    See also:
+        :class:`~dwave.optimization.states.States` methods to read, save, and
+        manipulate the states of a model.
+    """
+
     def __cinit__(self):
+        self.states = States(self)
+
         self._lock_count = 0
 
         self._owning_ptr = make_shared[Graph]()
         self._graph = self._owning_ptr.get()
 
     @staticmethod
-    cdef _Graph from_shared_ptr(cls, shared_ptr[Graph] ptr):
-        """Return a _Graph from a shared_ptr. We would like this to be a classmethod
+    cdef Model from_shared_ptr(cls, shared_ptr[Graph] ptr):
+        """Return a Model from a shared_ptr. We would like this to be a classmethod
         but unfortunately Cython does not allow cdef classmethods. So we make cls
         an explicit argument instead.
         """
-        cdef _Graph model = cls.__new__(cls)
+        cdef Model model = cls.__new__(cls)
 
         model._owning_ptr = ptr
         model._graph = model._owning_ptr.get()
@@ -114,11 +174,6 @@ cdef class _Graph:
             model._lock_count += 1
 
         return model
-
-    def __init__(self, *args, **kwargs):
-        # disallow direct construction of _Graphs, they should be constructed
-        # via their subclasses.
-        raise ValueError("_Graphs cannot be constructed directly")
 
     def add_constraint(self, ArraySymbol value):
         """Add a constraint to the model.
@@ -331,13 +386,51 @@ cdef class _Graph:
     def lock(self):
         """Lock the model.
 
-        No new symbols can be added to a locked model.
+        No new symbols can be added to a locked model. Unlocked models do not
+        allow access to methods such as
+        :meth:`~dwave.optimization.model.ArraySymbol.state` and
+        :meth:`~dwave.optimization.model.Symbol.topological_index` for
+        successor (non-decision) variables.
+
+        Returns:
+            A context manager. If the context is subsequently exited, the
+            :meth:`.unlock` method is called.
+
+        Examples:
+            This example checks the status of a model after locking it and
+            subsequently unlocking it.
+
+            >>> from dwave.optimization.model import Model
+            >>> model = Model()
+            >>> i = model.integer(20, upper_bound=100)
+            >>> cntx = model.lock()
+            >>> model.is_locked()
+            True
+            >>> model.unlock()
+            >>> model.is_locked()
+            False
+
+            This example locks a model temporarily with a context manager.
+
+            >>> model = Model()
+            >>> with model.lock():
+            ...     # no nodes can be added within the context
+            ...     print(model.is_locked())
+            True
+            >>> model.is_locked()
+            False
+
+        See Also:
+            :meth:`.is_locked`, :meth:`.unlock`
+
         """
         self._graph.topological_sort()  # does nothing if already sorted, so safe to call always
         self._lock_count += 1
 
         # note that we do not initialize the nodes or resize the states!
         # We do it lazily for performance
+
+        return _locked(self)
 
     def minimize(self, ArraySymbol value):
         """Set the objective value to minimize.
@@ -718,7 +811,26 @@ cdef class _Graph:
         return sum(sym.state_size() for sym in self.iter_symbols())
 
     def unlock(self):
-        """Release a lock and decrement the lock count."""
+        """Release a lock and decrement the lock count.
+
+        Symbols can be added to unlocked models only. Unlocked models do not
+        allow access to methods such as
+        :meth:`~dwave.optimization.model.ArraySymbol.state` and
+        :meth:`~dwave.optimization.model.Symbol.topological_index` for
+        successor (non-decision) variables.
+
+        Examples:
+            This example checks the status of a model.
+
+            >>> from dwave.optimization.model import Model
+            >>> model = Model()
+            >>> i = model.integer(20, upper_bound=100)
+            >>> model.is_locked()
+            False
+
+        See Also:
+            :meth:`.is_locked`, :meth:`.lock`
+        """
         if self._lock_count < 1:
             return  # already unlocked, nothing to do
 
@@ -728,6 +840,7 @@ cdef class _Graph:
         # non-decision states
         if self._lock_count < 1:
             self._graph.reset_topological_sort()
+            self.states._reset_intermediate_states()
 
 
 cdef class Symbol(_Empty, _SymbolMixin):
@@ -743,7 +856,7 @@ cdef class Symbol(_Empty, _SymbolMixin):
         # via their subclasses.
         raise ValueError("Symbols cannot be constructed directly")
 
-    cdef void initialize_node(self, _Graph model, Node* node_ptr) noexcept:
+    cdef void initialize_node(self, Model model, Node* node_ptr) noexcept:
         self.model = model
 
         self.node_ptr = node_ptr
@@ -753,7 +866,7 @@ cdef class Symbol(_Empty, _SymbolMixin):
         return deref(self.expired_ptr)
 
     @staticmethod
-    cdef Symbol from_ptr(_Graph model, Node* ptr):
+    cdef Symbol from_ptr(Model model, Node* ptr):
         """Construct a Symbol from a C++ Node pointer.
 
         There are times when a Node* needs to be passed through the Python layer
@@ -1033,7 +1146,7 @@ cdef class ArraySymbol(Symbol, _ArraySymbolMixin):
         # via their subclasses.
         raise ValueError("ArraySymbols cannot be constructed directly")
 
-    cdef void initialize_arraynode(self, _Graph model, ArrayNode* array_ptr) noexcept:
+    cdef void initialize_arraynode(self, Model model, ArrayNode* array_ptr) noexcept:
         self.array_ptr = array_ptr
         self.initialize_node(model, array_ptr)
 
@@ -1571,7 +1684,7 @@ cdef class States(_Empty, _StatesMixin):
         """
         self.resolve()
 
-        cdef _Graph model = self._model()
+        cdef Model model = self._model()
 
         if not model.is_locked():
             raise ValueError("Cannot initialize states of an unlocked model")
@@ -1581,7 +1694,7 @@ cdef class States(_Empty, _StatesMixin):
 
     def _model(self):
         """Get a ref-counted Model object."""
-        cdef _Graph m = self._model_ref()
+        cdef Model m = self._model_ref()
         if m is None:
             raise ReferenceError("accessing the states of a garbage collected model")
         return m

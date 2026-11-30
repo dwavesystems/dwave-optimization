@@ -17,7 +17,7 @@
 from cython.operator cimport typeid
 from libcpp.string cimport string
 
-from dwave.optimization._model cimport _Graph, _register, ArraySymbol
+from dwave.optimization.model cimport Model, _register, ArraySymbol
 from dwave.optimization.libcpp.nodes.linear_algebra cimport (
     MatrixMultiplyNode,
 )
@@ -46,7 +46,7 @@ cdef class MatrixMultiply(ArraySymbol):
     .. versionadded:: 0.6.10
     """
     def __init__(self, ArraySymbol x, ArraySymbol y):
-        cdef _Graph model = x.model
+        cdef Model model = x.model
         if y.model is not model:
             raise ValueError("operands must be from the same model")
 

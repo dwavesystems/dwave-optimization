@@ -22,7 +22,7 @@ from libcpp cimport bool
 from libcpp.optional cimport optional
 from libcpp.vector cimport vector
 
-from dwave.optimization._model cimport _Graph, _register, ArraySymbol, Symbol, symbol_from_ptr
+from dwave.optimization.model cimport Model, _register, ArraySymbol, Symbol, symbol_from_ptr
 from dwave.optimization.libcpp cimport dynamic_cast_ptr, get, holds_alternative
 from dwave.optimization.libcpp.array cimport Slice
 from dwave.optimization.libcpp.graph cimport ArrayNode, Node
@@ -59,7 +59,7 @@ cdef class AdvancedIndexing(ArraySymbol):
         :class:`.BasicIndexing`, :class:`.Permutation`
     """
     def __init__(self, ArraySymbol array, *indices):
-        cdef _Graph model = array.model
+        cdef Model model = array.model
 
         cdef vector[AdvancedIndexingNode.array_or_slice] cppindices
 
@@ -133,7 +133,7 @@ cdef class AdvancedIndexing(ArraySymbol):
         return sym
 
     @classmethod
-    def _from_zipfile(cls, zf, directory, _Graph model, predecessors):
+    def _from_zipfile(cls, zf, directory, Model model, predecessors):
         cdef Node* ptr
 
         indices = []
@@ -197,7 +197,7 @@ cdef class BasicIndexing(ArraySymbol):
     """
     def __init__(self, ArraySymbol array, *indices):
 
-        cdef _Graph model = array.model
+        cdef Model model = array.model
 
         cdef vector[BasicIndexingNode.slice_or_int] cppindices
         for index in indices:
@@ -241,7 +241,7 @@ cdef class BasicIndexing(ArraySymbol):
         return sym
 
     @classmethod
-    def _from_zipfile(cls, zf, directory, _Graph model, predecessors):
+    def _from_zipfile(cls, zf, directory, Model model, predecessors):
         if len(predecessors) != 1:
             raise ValueError(f"`BasicIndexing` should have exactly one predecessor")
 

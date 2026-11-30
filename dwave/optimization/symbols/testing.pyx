@@ -16,13 +16,13 @@
 
 from cython.operator cimport typeid
 
-from dwave.optimization._model cimport _Graph, _register, ArraySymbol, Symbol
+from dwave.optimization.model cimport Model, _register, ArraySymbol, Symbol
 from dwave.optimization.libcpp.nodes.testing cimport ArrayValidationNode
 
 
 cdef class _ArrayValidation(Symbol):
     def __init__(self, ArraySymbol array_node):
-        cdef _Graph model = array_node.model
+        cdef Model model = array_node.model
 
         cdef ArrayValidationNode* ptr = model._graph.emplace_node[ArrayValidationNode](
             array_node.array_ptr,

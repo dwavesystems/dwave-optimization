@@ -16,7 +16,7 @@
 
 from cython.operator cimport typeid
 
-from dwave.optimization._model cimport _Graph, _register, ArraySymbol
+from dwave.optimization.model cimport Model, _register, ArraySymbol
 from dwave.optimization.libcpp.nodes.statistics cimport BinCountNode, MeanNode
 
 
@@ -30,7 +30,7 @@ cdef class BinCount(ArraySymbol):
     .. versionadded:: 0.8.1
     """
     def __init__(self, ArraySymbol arr):
-        cdef _Graph model = arr.model
+        cdef Model model = arr.model
 
         cdef BinCountNode* ptr = model._graph.emplace_node[BinCountNode](arr.array_ptr)
         self.initialize_arraynode(model, ptr)
@@ -47,7 +47,7 @@ cdef class Mean(ArraySymbol):
     .. versionadded:: 0.6.4
     """
     def __init__(self, ArraySymbol arr):
-        cdef _Graph model = arr.model
+        cdef Model model = arr.model
 
         cdef MeanNode* ptr = model._graph.emplace_node[MeanNode](arr.array_ptr)
         self.initialize_arraynode(model, ptr)

@@ -26,7 +26,7 @@ from libcpp.memory cimport make_unique, unique_ptr
 from libcpp.utility cimport move
 from libcpp.vector cimport vector
 
-from dwave.optimization._model cimport _Graph, _register, ArraySymbol, Symbol
+from dwave.optimization.model cimport Model, _register, ArraySymbol, Symbol
 from dwave.optimization.libcpp cimport dynamic_cast_ptr
 from dwave.optimization.libcpp.nodes.constants cimport ConstantNode
 
@@ -58,7 +58,7 @@ cdef class Constant(ArraySymbol):
 
         :class:`~dwave.optimization.symbols.Input`
     """
-    def __init__(self, _Graph model, array_like):
+    def __init__(self, Model model, array_like):
         # In the future we won't need to be contiguous, but we do need to be right now
         array = np.asarray_chkfinite(array_like, dtype=np.double, order="C")
 
@@ -179,7 +179,7 @@ cdef class Constant(ArraySymbol):
         return sym
 
     @classmethod
-    def _from_zipfile(cls, zf, directory, _Graph model, predecessors):
+    def _from_zipfile(cls, zf, directory, Model model, predecessors):
         """Construct a constant symbol from a compressed file.
 
         Args:

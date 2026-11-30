@@ -12,6 +12,6 @@
 #    See the License for the specific language governing permissions and
 #    limitations under the License.
 
-from dwave.optimization._model cimport States
+from dwave.optimization.model cimport States
 
 __all__ = ["States"]

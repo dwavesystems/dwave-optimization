@@ -22,6 +22,7 @@ import unittest
 import numpy as np
 
 import dwave.optimization
+import dwave.optimization.symbols
 from dwave.optimization import Model
 
 
@@ -683,7 +684,7 @@ class TestModelSerialization(unittest.TestCase):
 
 class TestSymbol(unittest.TestCase):
     def test_abstract(self):
-        from dwave.optimization._model import Symbol
+        from dwave.optimization.model import Symbol
 
         with self.assertRaisesRegex(ValueError, "Symbols cannot be constructed directly"):
             Symbol()

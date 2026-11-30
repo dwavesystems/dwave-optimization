@@ -56,5 +56,3 @@ Functions
 .. currentmodule:: dwave.optimization.model
 
 .. automethod:: dwave.optimization.model.Model.constant.clear_cache
-
-.. autofunction:: locked

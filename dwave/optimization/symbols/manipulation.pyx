@@ -24,7 +24,7 @@ from cython.operator cimport typeid
 from libcpp.algorithm cimport equal
 from libcpp.vector cimport vector
 
-from dwave.optimization._model cimport _Graph, _register, ArraySymbol, Symbol
+from dwave.optimization.model cimport Model, _register, ArraySymbol, Symbol
 from dwave.optimization._utilities cimport as_cppshape
 from dwave.optimization.libcpp cimport dynamic_cast_ptr, holds_alternative, get
 from dwave.optimization.libcpp.graph cimport ArrayNode
@@ -57,7 +57,7 @@ cdef class BroadcastTo(ArraySymbol):
     .. versionadded:: 0.6.5
     """
     def __init__(self, ArraySymbol node, shape):
-        cdef _Graph model = node.model
+        cdef Model model = node.model
 
         cdef BroadcastToNode* ptr = model._graph.emplace_node[BroadcastToNode](
             node.array_ptr,
@@ -67,7 +67,7 @@ cdef class BroadcastTo(ArraySymbol):
         self.initialize_arraynode(model, ptr)
 
     @classmethod
-    def _from_zipfile(cls, zf, directory, _Graph model, predecessors):
+    def _from_zipfile(cls, zf, directory, Model model, predecessors):
         if len(predecessors) != 1:
             raise ValueError(f"{cls.__name__} must have exactly one predecessor")
 
@@ -107,7 +107,7 @@ cdef class Concatenate(ArraySymbol):
         if len(inputs) < 1:
             raise ValueError("need at least one array symbol to concatenate")
 
-        cdef _Graph model = inputs[0].model
+        cdef Model model = inputs[0].model
         cdef vector[ArrayNode*] cppinputs
 
         for symbol in inputs:
@@ -129,7 +129,7 @@ cdef class Concatenate(ArraySymbol):
         return sym
 
     @classmethod
-    def _from_zipfile(cls, zf, directory, _Graph model, predecessors):
+    def _from_zipfile(cls, zf, directory, Model model, predecessors):
         if len(predecessors) < 1:
             raise ValueError("Concatenate must have at least one predecessor")
 
@@ -164,7 +164,7 @@ cdef class Copy(ArraySymbol):
     .. versionadded:: 0.5.1
     """
     def __init__(self, ArraySymbol node):
-        cdef _Graph model = node.model
+        cdef Model model = node.model
 
         cdef CopyNode* ptr = model._graph.emplace_node[CopyNode](node.array_ptr)
         self.initialize_arraynode(model, ptr)
@@ -186,7 +186,7 @@ cdef class Put(ArraySymbol):
     .. versionadded:: 0.4.4
     """
     def __init__(self, ArraySymbol array, ArraySymbol indices, ArraySymbol values):
-        cdef _Graph model = array.model
+        cdef Model model = array.model
 
         if indices.model is not model or values.model is not model:
             raise ValueError(
@@ -217,7 +217,7 @@ cdef class Reshape(ArraySymbol):
     .. versionadded:: 0.5.1
     """
     def __init__(self, ArraySymbol node, shape):
-        cdef _Graph model = node.model
+        cdef Model model = node.model
 
         self.ptr = model._graph.emplace_node[ReshapeNode](
             node.array_ptr,
@@ -237,7 +237,7 @@ cdef class Reshape(ArraySymbol):
         return sym
 
     @classmethod
-    def _from_zipfile(cls, zf, directory, _Graph model, predecessors):
+    def _from_zipfile(cls, zf, directory, Model model, predecessors):
         if len(predecessors) != 1:
             raise ValueError("Reshape must have exactly one predecessor")
 
@@ -272,7 +272,7 @@ cdef class Resize(ArraySymbol):
     .. versionadded:: 0.6.4
     """
     def __init__(self, ArraySymbol symbol, shape, fill_value=None):
-        cdef _Graph model = symbol.model
+        cdef Model model = symbol.model
 
         if fill_value is None:
             self.ptr = model._graph.emplace_node[ResizeNode](
@@ -299,7 +299,7 @@ cdef class Resize(ArraySymbol):
         return sym
 
     @classmethod
-    def _from_zipfile(cls, zf, directory, _Graph model, predecessors):
+    def _from_zipfile(cls, zf, directory, Model model, predecessors):
         if len(predecessors) != 1:
             raise ValueError("Resize must have exactly one predecessor")
 
@@ -338,7 +338,7 @@ cdef class Roll(ArraySymbol):
     .. versionadded:: 0.6.9
     """
     def __init__(self, ArraySymbol array, shift, axis=None):
-        cdef _Graph model = array.model
+        cdef Model model = array.model
 
         # First let's handle the axis argument. An empty axis signals that
         # we want to roll as a flat array
@@ -389,7 +389,7 @@ cdef class Roll(ArraySymbol):
         return sym
 
     @classmethod
-    def _from_zipfile(cls, zf, directory, _Graph model, predecessors):
+    def _from_zipfile(cls, zf, directory, Model model, predecessors):
         if len(predecessors) == 1:
             # then shifts should be a json file
             with zf.open(directory + "shift.json", "r") as f:
@@ -435,7 +435,7 @@ cdef class Size(ArraySymbol):
         usage of this symbol.
     """
     def __init__(self, ArraySymbol array):
-        cdef _Graph model = array.model
+        cdef Model model = array.model
 
         cdef SizeNode* ptr = model._graph.emplace_node[SizeNode](array.array_ptr)
         self.initialize_arraynode(array.model, ptr)
@@ -459,7 +459,7 @@ cdef class Transpose(ArraySymbol):
     .. versionadded:: 0.6.8
     """
     def __init__(self, ArraySymbol array):
-        cdef _Graph model = array.model
+        cdef Model model = array.model
 
         cdef TransposeNode* ptr = model._graph.emplace_node[TransposeNode](array.array_ptr)
         self.initialize_arraynode(model, ptr)

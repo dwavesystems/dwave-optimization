@@ -24,7 +24,7 @@ from libcpp.optional cimport nullopt, optional
 from libcpp.span cimport span
 from libcpp.vector cimport vector
 
-from dwave.optimization._model cimport _Graph, _register, ArraySymbol, Symbol
+from dwave.optimization.model cimport Model, _register, ArraySymbol, Symbol
 from dwave.optimization._utilities cimport as_cppshape, as_span
 from dwave.optimization.libcpp cimport dynamic_cast_ptr
 from dwave.optimization.libcpp.nodes.inputs cimport InputNode
@@ -52,7 +52,7 @@ cdef class Input(ArraySymbol):
     ):
         cdef vector[Py_ssize_t] vshape = as_cppshape(tuple() if shape is None else shape)
 
-        cdef _Graph cygraph = model
+        cdef Model cygraph = model
 
         # Get an observing pointer to the C++ InputNode
         self.ptr = cygraph._graph.emplace_node[InputNode](
@@ -130,7 +130,7 @@ cdef class Input(ArraySymbol):
         return sym
 
     @classmethod
-    def _from_zipfile(cls, zf, directory, _Graph model, predecessors):
+    def _from_zipfile(cls, zf, directory, Model model, predecessors):
         if predecessors:
             raise ValueError(f"{cls.__name__} cannot have predecessors")
 

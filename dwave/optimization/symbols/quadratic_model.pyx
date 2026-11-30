@@ -20,7 +20,7 @@ import numpy as np
 from cython.operator cimport dereference as deref, typeid
 from libcpp.utility cimport move
 
-from dwave.optimization._model cimport _Graph, _register, ArraySymbol, Symbol
+from dwave.optimization.model cimport Model, _register, ArraySymbol, Symbol
 from dwave.optimization.libcpp cimport dynamic_cast_ptr
 from dwave.optimization.libcpp.nodes.quadratic_model cimport (
     QuadraticModel as cppQuadraticModel,
@@ -208,7 +208,7 @@ cdef class QuadraticModel(ArraySymbol):
         return self.ptr.get_quadratic_model().get_quadratic(u, v)
 
     @classmethod
-    def _from_zipfile(cls, zf, directory, _Graph model, predecessors):
+    def _from_zipfile(cls, zf, directory, Model model, predecessors):
         """Construct a QuadraticModel from a zipfile."""
         if len(predecessors) != 1:
             raise ValueError("Reshape must have exactly one predecessor")

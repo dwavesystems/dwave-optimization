@@ -17,7 +17,7 @@ import typing
 
 import numpy.typing
 
-from dwave.optimization._model import ArraySymbol, Symbol
+from dwave.optimization.model import ArraySymbol, Symbol
 
 # Maintenance note: classes that are imported into this namespace must be
 # added manually to the typing.rst docs.

@@ -182,8 +182,8 @@ foreach name : [
 endforeach
 
 py.extension_module(
-    '_model',
-    'dwave/optimization/_model.pyx',
+    'model',
+    'dwave/optimization/model.pyx',
     dependencies: libdwave_optimization,
     gnu_symbol_visibility: 'default',
     install: true,

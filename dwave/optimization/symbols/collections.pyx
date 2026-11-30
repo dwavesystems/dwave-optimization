@@ -24,7 +24,7 @@ from libcpp cimport bool
 from libcpp.utility cimport move
 from libcpp.vector cimport vector
 
-from dwave.optimization._model cimport _Graph, _register, ArraySymbol, Symbol
+from dwave.optimization.model cimport Model, _register, ArraySymbol, Symbol
 from dwave.optimization.libcpp cimport dynamic_cast_ptr
 from dwave.optimization.libcpp.array cimport SizeInfo
 from dwave.optimization.libcpp.nodes.collections cimport (
@@ -56,7 +56,7 @@ cdef class DisjointBitSet(ArraySymbol):
         if set_index > <Py_ssize_t>(parent.ptr.successors().size()):
             raise ValueError("`DisjointBitSet`s must be created successively")
 
-        cdef _Graph model = parent.model
+        cdef Model model = parent.model
         if set_index == <Py_ssize_t>(parent.ptr.successors().size()):
             # The DisjointBitSet has not been added to the model yet, so add it
             self.ptr = model._graph.emplace_node[DisjointBitSetNode](parent.ptr)
@@ -80,7 +80,7 @@ cdef class DisjointBitSet(ArraySymbol):
         return sym
 
     @classmethod
-    def _from_zipfile(cls, zf, directory, _Graph model, predecessors):
+    def _from_zipfile(cls, zf, directory, Model model, predecessors):
         """Construct a disjoint-set symbol from a compressed file.
 
         Args:
@@ -159,7 +159,7 @@ cdef class DisjointBitSets(Symbol):
         :class:`.DisjointLists`, :class:`.ListVariable`, :class:`.SetVariable`
     """
     def __init__(
-        self, _Graph model, Py_ssize_t primary_set_size, Py_ssize_t num_disjoint_sets
+        self, Model model, Py_ssize_t primary_set_size, Py_ssize_t num_disjoint_sets
     ):
         # Get an observing pointer to the node
         self.ptr = model._graph.emplace_node[DisjointBitSetsNode](
@@ -179,7 +179,7 @@ cdef class DisjointBitSets(Symbol):
         return sym
 
     @classmethod
-    def _from_zipfile(cls, zf, directory, _Graph model, predecessors):
+    def _from_zipfile(cls, zf, directory, Model model, predecessors):
         """Construct a disjoint-sets symbol from a compressed file.
 
         Args:
@@ -360,7 +360,7 @@ cdef class DisjointList(ArraySymbol):
         if list_index > <Py_ssize_t>(parent.ptr.successors().size()):
             raise ValueError("`DisjointList`s must be created successively")
 
-        cdef _Graph model = parent.model
+        cdef Model model = parent.model
         if list_index == <Py_ssize_t>(parent.ptr.successors().size()):
             # The DisjointListNode has not been added to the model yet, so add it
             self.ptr = model._graph.emplace_node[DisjointListNode](parent.ptr)
@@ -384,7 +384,7 @@ cdef class DisjointList(ArraySymbol):
         return sym
 
     @classmethod
-    def _from_zipfile(cls, zf, directory, _Graph model, predecessors):
+    def _from_zipfile(cls, zf, directory, Model model, predecessors):
         """Construct a disjoint-list symbol from a compressed file.
 
         Args:
@@ -464,7 +464,7 @@ cdef class DisjointLists(Symbol):
         :class:`.DisjointBitSets`, :class:`.ListVariable`, :class:`.SetVariable`
     """
     def __init__(
-        self, _Graph model, Py_ssize_t primary_set_size, Py_ssize_t num_disjoint_lists
+        self, Model model, Py_ssize_t primary_set_size, Py_ssize_t num_disjoint_lists
     ):
         # Get an observing pointer to the node
         self.ptr = model._graph.emplace_node[DisjointListsNode](
@@ -487,7 +487,7 @@ cdef class DisjointLists(Symbol):
         return sym
 
     @classmethod
-    def _from_zipfile(cls, zf, directory, _Graph model, predecessors):
+    def _from_zipfile(cls, zf, directory, Model model, predecessors):
         """Construct a disjoint-lists symbol from a compressed file.
 
         Args:
@@ -675,7 +675,7 @@ cdef class ListVariable(ArraySymbol):
 
         :class:`.DisjointBitSets`, :class:`.DisjointLists`, :class:`.SetVariable`
     """
-    def __init__(self, _Graph model, Py_ssize_t n, Py_ssize_t min_size, Py_ssize_t max_size):
+    def __init__(self, Model model, Py_ssize_t n, Py_ssize_t min_size, Py_ssize_t max_size):
         self.ptr = model._graph.emplace_node[ListNode](n, min_size, max_size)
 
         self.initialize_arraynode(model, self.ptr)
@@ -691,7 +691,7 @@ cdef class ListVariable(ArraySymbol):
         return sym
 
     @classmethod
-    def _from_zipfile(cls, zf, directory, _Graph model, predecessors):
+    def _from_zipfile(cls, zf, directory, Model model, predecessors):
         if predecessors:
             raise ValueError(f"{cls.__name__} cannot have predecessors")
 
@@ -774,7 +774,7 @@ cdef class SetVariable(ArraySymbol):
         :class:`.DisjointBitSets`, :class:`.DisjointLists`,
         :class:`.ListVariable`
     """
-    def __init__(self, _Graph model, Py_ssize_t n, Py_ssize_t min_size, Py_ssize_t max_size):
+    def __init__(self, Model model, Py_ssize_t n, Py_ssize_t min_size, Py_ssize_t max_size):
         self.ptr = model._graph.emplace_node[SetNode](n, min_size, max_size)
         self.initialize_arraynode(model, self.ptr)
 
@@ -789,7 +789,7 @@ cdef class SetVariable(ArraySymbol):
         return sym
 
     @classmethod
-    def _from_zipfile(cls, zf, directory, _Graph model, predecessors):
+    def _from_zipfile(cls, zf, directory, Model model, predecessors):
         if predecessors:
             raise ValueError(f"{cls.__name__} cannot have predecessors")
 

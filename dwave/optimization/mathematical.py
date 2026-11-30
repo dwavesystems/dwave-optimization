@@ -21,8 +21,7 @@ import typing
 
 import numpy as np
 
-from dwave.optimization._model import ArraySymbol, Symbol, _broadcast_shapes
-from dwave.optimization.model import Model
+from dwave.optimization.model import ArraySymbol, Model, Symbol, _broadcast_shapes
 from dwave.optimization.symbols import (
     Add,
     And,

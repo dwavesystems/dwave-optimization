@@ -16,7 +16,7 @@
 
 from cython.operator cimport typeid
 
-from dwave.optimization._model cimport _Graph, _register, ArraySymbol, Symbol
+from dwave.optimization.model cimport Model, _register, ArraySymbol, Symbol
 from dwave.optimization.libcpp.nodes.flow cimport (
     ExtractNode,
     WhereNode,
@@ -35,7 +35,7 @@ cdef class Extract(ArraySymbol):
         :class:`~dwave.optimization.symbols.Where`
     """
     def __init__(self, ArraySymbol condition, ArraySymbol arr):
-        cdef _Graph model = condition.model
+        cdef Model model = condition.model
 
         if condition.model is not arr.model:
             raise ValueError("condition and arr do not share the same underlying model")
@@ -59,7 +59,7 @@ cdef class Where(ArraySymbol):
         :class:`~dwave.optimization.symbols.Put`
     """
     def __init__(self, ArraySymbol condition, ArraySymbol x, ArraySymbol y):
-        cdef _Graph model = condition.model
+        cdef Model model = condition.model
 
         if condition.model is not x.model:
             raise ValueError("condition and x do not share the same underlying model")

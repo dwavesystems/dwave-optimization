@@ -26,7 +26,7 @@ try:
 except ImportError:
     linprog = None
 
-from dwave.optimization._model cimport _Graph, _register, ArraySymbol, Symbol
+from dwave.optimization.model cimport Model, _register, ArraySymbol, Symbol
 from dwave.optimization._utilities cimport as_span
 from dwave.optimization.libcpp cimport dynamic_cast_ptr
 from dwave.optimization.libcpp.graph cimport ArrayNode
@@ -170,7 +170,7 @@ cdef class LinearProgram(Symbol):
         ArraySymbol lb = None,
         ArraySymbol ub = None,
     ):
-        cdef _Graph model = c.model
+        cdef Model model = c.model
 
         cdef ArrayNode* c_ptr = c.array_ptr
 
@@ -197,7 +197,7 @@ cdef class LinearProgram(Symbol):
         self.initialize_node(model, self.ptr)
 
     @staticmethod
-    cdef ArrayNode* as_arraynodeptr(_Graph model, ArraySymbol x) except? NULL:
+    cdef ArrayNode* as_arraynodeptr(Model model, ArraySymbol x) except? NULL:
         # alias for nullptr if x is None else x.array_ptr, but Cython gets confused
         # about that
         # also checks that the model is correct
@@ -311,7 +311,7 @@ cdef class LinearProgram(Symbol):
         return np.asarray(state)
 
     @classmethod
-    def _from_zipfile(cls, zf, directory, _Graph model, predecessors):
+    def _from_zipfile(cls, zf, directory, Model model, predecessors):
         with zf.open(directory + "arguments.json", "r") as f:
             args = json.load(f)
             return LinearProgram(**{arg: predecessors[index] for arg, index in args.items()})
@@ -414,7 +414,7 @@ cdef class LinearProgramFeasible(ArraySymbol):
     """
 
     def __init__(self, Symbol lp):
-        cdef _Graph model = lp.model
+        cdef Model model = lp.model
 
         cdef LinearProgramNodeBase* base_ptr = dynamic_cast_ptr[LinearProgramNodeBase](lp.node_ptr)
         if not base_ptr:
@@ -441,7 +441,7 @@ cdef class LinearProgramObjectiveValue(ArraySymbol):
     """
 
     def __init__(self, Symbol lp):
-        cdef _Graph model = lp.model
+        cdef Model model = lp.model
 
         cdef LinearProgramNodeBase* base_ptr = dynamic_cast_ptr[LinearProgramNodeBase](lp.node_ptr)
         if not base_ptr:
@@ -468,7 +468,7 @@ cdef class LinearProgramSolution(ArraySymbol):
     """
 
     def __init__(self, Symbol lp):
-        cdef _Graph model = lp.model
+        cdef Model model = lp.model
 
         cdef LinearProgramNodeBase* base_ptr = dynamic_cast_ptr[LinearProgramNodeBase](lp.node_ptr)
         if not base_ptr:
