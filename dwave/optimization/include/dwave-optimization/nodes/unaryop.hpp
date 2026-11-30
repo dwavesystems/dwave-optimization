@@ -16,6 +16,7 @@
 
 #include <cassert>
 #include <concepts>
+#include <limits>
 #include <memory>
 #include <ranges>
 #include <span>
@@ -39,8 +40,8 @@ class UnaryOpNode : public ArrayOutputMixin<ArrayNode> {
         ArrayOutputMixin(node_ptr->shape()),
         op(std::move(op)),
         array_ptr_(node_ptr),
-        domain_(calculate_domain_(node_ptr)),
-        integral_(calculate_integral_(node_ptr)),
+        domain_(calculate_domain_(this->op, node_ptr)),
+        integral_(calculate_integral_(this->op, node_ptr)),
         sizeinfo_(array_ptr_->sizeinfo()) {
         add_predecessor_(node_ptr);
     }
@@ -222,40 +223,60 @@ class UnaryOpNode : public ArrayOutputMixin<ArrayNode> {
     };
 
     // Calculate the min/max of the op applied to array_ptr
-    static interval<double> calculate_domain_(const Array* array_ptr) {
+    static interval<double> calculate_domain_(const UnaryOp& op, const Array* array_ptr) {
         interval<double> array_domain = interval<double>(array_ptr->min(), array_ptr->max());
 
         if constexpr (std::same_as<UnaryOp, op::sqrt>) {
-            if (not(array_domain <= UnaryOp::template domain<double>[0])) {
+            if (not(array_domain <= op.template domain<double>[0])) {
                 throw std::invalid_argument("SquareRoot's predecessors must be non-negative");
             }
         }
         if constexpr (std::same_as<UnaryOp, op::log>) {
-            if (not(array_domain <= UnaryOp::template domain<double>[0])) {
+            if (not(array_domain <= op.template domain<double>[0])) {
                 throw std::invalid_argument("Log's predecessors must be non-negative");
             }
         }
 
         // All the other ufuncs should have unbounded domains but as a sanity check...
-        assert(array_domain <= UnaryOp::template domain<double>[0]);
+        assert(array_domain <= op.template domain<double>[0]);
 
         // The range of our UnaryOp, i.e. the output min/max of our UnaryOpNode
-        return UnaryOp{}(array_domain);
+        return op(array_domain);
     }
 
     // Determine whether the op applied to array_ptr will always result in an
     // integral output.
-    static bool calculate_integral_(const Array* array_ptr) {
-        // rint() actually always returns a floating point. But it is an integral
+    static bool calculate_integral_(const UnaryOp& op, const Array* array_ptr) {
+        // rint() always returns a floating point. But it is an integral
         // floating point. This is a place where having proper dtypes would be
         // very very nice.
-        if constexpr (std::same_as<UnaryOp, op::rint>) return true;
+        if constexpr (std::same_as<UnaryOp, op::rint>) {
+            // there are expressible integers as doubles outside of this range but that way
+            // lies madness...
+            if (array_ptr->min() >
+                    static_cast<long double>(std::numeric_limits<long long>::lowest()) and
+                array_ptr->max() <
+                    static_cast<long double>(std::numeric_limits<long long>::max())) {
+                return true;
+            }
+        }
 
-        // Otherwise, we ask our op what an integer input would result in.
-        if (array_ptr->integral()) {
-            return std::integral<decltype(UnaryOp{}(int()))>;
+        // We treat "integral" predecessors with out-of-bounds domains as non-integral
+        auto integral = [](const Array* ptr) -> bool {
+            if (not ptr->integral()) return false;
+            if (ptr->min() <= static_cast<long double>(std::numeric_limits<long long>::lowest())) {
+                return false;
+            }
+            if (ptr->max() >= static_cast<long double>(std::numeric_limits<long long>::max())) {
+                return false;
+            }
+            return true;
+        };
+
+        if (integral(array_ptr)) {
+            return std::integral<decltype(op((long long){}))>;
         } else {
-            return std::integral<decltype(UnaryOp{}(double()))>;
+            return std::integral<decltype(op(double{}))>;
         }
     }
 

@@ -18,10 +18,10 @@
 #include <array>
 #include <cassert>
 #include <concepts>
+#include <limits>
 #include <span>
 #include <stdexcept>
 #include <utility>
-#include <variant>
 
 #include "dwave-optimization/array.hpp"
 #include "dwave-optimization/common.hpp"
@@ -116,40 +116,73 @@ class BinaryOpNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, BinaryOpNo
 
  private:
     static interval<double> calculate_domain_(
-        BinaryOp& op,
+        const BinaryOp& op,
         const Array* lhs_ptr,
         const Array* rhs_ptr
     ) {
-        std::variant<interval<double>, interval<long long>> lhs_enclosure;
-        if (lhs_ptr->integral()) {
-            lhs_enclosure = interval<long long>(lhs_ptr->min(), lhs_ptr->max());
-        } else {
-            lhs_enclosure = interval<double>(lhs_ptr->min(), lhs_ptr->max());
+        auto lhs_enclosure = interval<double>(lhs_ptr->min(), lhs_ptr->max());
+        auto rhs_enclosure = interval<double>(rhs_ptr->min(), rhs_ptr->max());
+
+        // We'd like to use the integer overloads of our various operators to
+        // calculate the domains in the case of integral predecessors. But unfortunately
+        // that would lead to incorrect bounds in many cases. So instead we call out an
+        // enumerated list of exceptions here.
+
+        if constexpr (std::same_as<BinaryOp, op::divide>) {
+            // If we're doing division by a node that can be represented in the
+            // long long range, then we use that overload instead
+
+            // We treat "integral" predecessors with out-of-bounds domains as non-integral
+            auto integral = [](const Array* ptr) -> bool {
+                if (not ptr->integral()) return false;
+                if (ptr->min() <=
+                    static_cast<long double>(std::numeric_limits<long long>::lowest())) {
+                    return false;
+                }
+                if (ptr->max() >= static_cast<long double>(std::numeric_limits<long long>::max())) {
+                    return false;
+                }
+                return true;
+            };
+
+            if (integral(rhs_ptr)) {
+                auto rhs_enclosure = interval<long long>(rhs_ptr->min(), rhs_ptr->max());
+                return op(lhs_enclosure, rhs_enclosure);
+            }
         }
 
-        std::variant<interval<double>, interval<long long>> rhs_enclosure;
-        if (rhs_ptr->integral()) {
-            rhs_enclosure = interval<long long>(rhs_ptr->min(), rhs_ptr->max());
-        } else {
-            rhs_enclosure = interval<double>(rhs_ptr->min(), rhs_ptr->max());
-        }
-
-        return std::visit(
-            [&op](const auto& lhs, const auto& rhs) -> interval<double> { return op(lhs, rhs); },
-            lhs_enclosure,
-            rhs_enclosure
-        );
+        return op(lhs_enclosure, rhs_enclosure);
     }
 
-    static bool calculate_integral_(BinaryOp& op, const Array* lhs_ptr, const Array* rhs_ptr) {
-        if (lhs_ptr->integral() and rhs_ptr->integral()) {
-            return std::integral<decltype(op(int{}, int{}))>;
-        } else if (lhs_ptr->integral()) {
-            return std::integral<decltype(op(int{}, double{}))>;
-        } else if (rhs_ptr->integral()) {
-            return std::integral<decltype(op(double{}, int{}))>;
+    static bool calculate_integral_(
+        const BinaryOp& op,
+        const Array* lhs_ptr,
+        const Array* rhs_ptr
+    ) {
+        // We treat "integral" predecessors with out-of-bounds domains as non-integral
+        auto integral = [](const Array* ptr) -> bool {
+            if (not ptr->integral()) return false;
+            if (ptr->min() <= static_cast<long double>(std::numeric_limits<long long>::lowest())) {
+                return false;
+            }
+            if (ptr->max() >= static_cast<long double>(std::numeric_limits<long long>::max())) {
+                return false;
+            }
+            return true;
+        };
+
+        if (integral(lhs_ptr)) {
+            if (integral(rhs_ptr)) {
+                return std::integral<decltype(op((long long){}, (long long){}))>;
+            } else {
+                return std::integral<decltype(op((long long){}, double{}))>;
+            }
         } else {
-            return std::integral<decltype(op(double{}, double{}))>;
+            if (integral(rhs_ptr)) {
+                return std::integral<decltype(op(double{}, (long long){}))>;
+            } else {
+                return std::integral<decltype(op(double{}, double{}))>;
+            }
         }
     }
 

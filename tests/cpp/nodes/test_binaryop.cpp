@@ -32,6 +32,7 @@
 #include "dwave-optimization/nodes/collections.hpp"
 #include "dwave-optimization/nodes/constants.hpp"
 #include "dwave-optimization/nodes/indexing.hpp"
+#include "dwave-optimization/nodes/inputs.hpp"
 #include "dwave-optimization/nodes/manipulation.hpp"
 #include "dwave-optimization/nodes/numbers.hpp"
 #include "dwave-optimization/nodes/testing.hpp"
@@ -418,6 +419,24 @@ TEMPLATE_TEST_CASE(
                 CHECK(c_ptr->size(state) == 0);
             }
         }
+    }
+
+    GIVEN("Predecessors with large domains") {
+        // Get a max-domain integer. In the future we might lock InputNode down
+        // more, but for now it's an easy way to get something "out of bounds".
+        auto* i_ptr = graph.emplace_node<InputNode>(
+            std::vector<ssize_t>{},
+            std::numeric_limits<double>::lowest(),
+            std::numeric_limits<double>::max(),
+            true
+        );
+
+        CHECK(i_ptr->integral());
+
+        auto* a_ptr = graph.emplace_node<BinaryOpNode<TestType>>(i_ptr, i_ptr);
+
+        // despite what it claims, because it's out-of-bounds we treat it as a double
+        CHECK(a_ptr->integral() == std::integral<decltype(TestType{}(double{}, double{}))>);
     }
 
     SECTION("equality") {

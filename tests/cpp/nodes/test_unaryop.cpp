@@ -12,14 +12,20 @@
 //    See the License for the specific language governing permissions and
 //    limitations under the License.
 
+#include <concepts>
+#include <limits>
+#include <vector>
+
 #include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_range_equals.hpp>
 
+#include "dwave-optimization/common.hpp"
 #include "dwave-optimization/graph.hpp"
 #include "dwave-optimization/nodes/collections.hpp"
 #include "dwave-optimization/nodes/constants.hpp"
 #include "dwave-optimization/nodes/indexing.hpp"
+#include "dwave-optimization/nodes/inputs.hpp"
 #include "dwave-optimization/nodes/numbers.hpp"
 #include "dwave-optimization/nodes/testing.hpp"
 #include "dwave-optimization/nodes/unaryop.hpp"
@@ -238,6 +244,24 @@ TEMPLATE_TEST_CASE(
                 }
             }
         }
+    }
+
+    GIVEN("predecessor with a large domain") {
+        // Get a max-domain integer. In the future we might lock InputNode down
+        // more, but for now it's an easy way to get something "out of bounds".
+        auto* i_ptr = graph.emplace_node<InputNode>(
+            std::vector<ssize_t>{},
+            std::numeric_limits<double>::lowest(),
+            std::numeric_limits<double>::max(),
+            true
+        );
+
+        CHECK(i_ptr->integral());
+
+        auto* a_ptr = graph.emplace_node<UnaryOpNode<TestType>>(i_ptr);
+
+        // despite what it claims, because it's out-of-bounds we treat it as a double
+        CHECK(a_ptr->integral() == std::integral<decltype(TestType{}(double{}))>);
     }
 
     SECTION("equality") {
