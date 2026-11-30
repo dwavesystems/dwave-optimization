@@ -36,12 +36,15 @@ from dwave.optimization.utilities import (
 
 if typing.TYPE_CHECKING:
     import collections.abc
+    import os
     import types
 
     from dwave.optimization import symbols
     from dwave.optimization.model import ArraySymbol, Model, Symbol
     from dwave.optimization.typing import ArraySymbolLike, ShapeLike
     from dwave.optimization.utilities import _NoValueType
+
+    T = typing.TypeVar("T")
 
 __all__ = []
 
@@ -73,7 +76,7 @@ class ArrayInfo:
 class _SymbolMixin:
     __slots__ = ()
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         """Return a representation of the symbol.
 
         The representation refers to the identity of the underlying node, rather than
@@ -83,7 +86,13 @@ class _SymbolMixin:
         return f"<{cls.__module__}.{cls.__qualname__} at {self.id():#x}>"
 
     @classmethod
-    def _from_zipfile(cls, zf, directory, model, predecessors):
+    def _from_zipfile(
+        cls,
+        zf: zipfile.ZipFile,
+        directory: str,
+        model: Model,
+        predecessors: collections.abc.Iterable[Symbol],
+    ):
         """Construct a symbol from a compressed file.
 
         Args:
@@ -109,7 +118,7 @@ class _SymbolMixin:
     @abc.abstractmethod
     def id(self) -> int: ...
 
-    def _into_zipfile(self, zf, directory):
+    def _into_zipfile(self, zf: zipfile.ZipFile, directory: str):
         """Store symbol-specific information to a compressed file.
 
         Args:
@@ -119,22 +128,23 @@ class _SymbolMixin:
             directory:
                 Directory where the file is located.
 
-        Returns:
-            A compressed file.
-
         See Also:
             :meth:`._from_zipfile`
         """
         # By default we don't save anything beyond what is saved by the model
 
-    def _states_from_zipfile(self, *_, **__) -> typing.NoReturn:
+    def _states_from_zipfile(
+        self, zf: zipfile.ZipFile, *, num_states: int, version: tuple[int, int]
+    ) -> typing.NoReturn:
         # unlike node serialization, by default we raise an error because if
         # this is being called, it must have a state
         raise NotImplementedError(
             f"{type(self).__name__} has not implemented state deserialization"
         )
 
-    def _states_into_zipfile(self, *_, **__) -> typing.NoReturn:
+    def _states_into_zipfile(
+        self, zf, *, num_states: int, version: tuple[int, int]
+    ) -> typing.NoReturn:
         # unlike node serialization, by default we raise an error because if
         # this is being called, it must have a state
         raise NotImplementedError(f"{type(self).__name__} has not implemented state serialization")
@@ -177,7 +187,7 @@ class _ArraySymbolMixin(_SymbolMixin):
     def __array_function__(self, *_, **__) -> types.NotImplementedType:
         return NotImplemented
 
-    def __abs__(self) -> symbols.Absolute:
+    def __abs__(self: ArraySymbol) -> symbols.Absolute:
         # Dev note: we could check whether self is non-negative and return self
         # in that case.
         from dwave.optimization.symbols import Absolute  # avoid circular import
@@ -189,7 +199,7 @@ class _ArraySymbolMixin(_SymbolMixin):
         return dwave.optimization.mathematical.add(self, rhs)
 
     @_TypeError_to_NotImplemented
-    def __iadd__(self, rhs: ArraySymbolLike) -> symbols.NaryAdd:
+    def __iadd__(self: ArraySymbol, rhs: ArraySymbolLike) -> symbols.NaryAdd:
         # If the user is doing +=, we make the assumption that they will want to
         # do it again, so we use NaryAdd
         # Like NumPy, we only support this if the rhs can be broadcast to our
@@ -201,7 +211,7 @@ class _ArraySymbolMixin(_SymbolMixin):
         return dwave.optimization.mathematical.NaryAdd(self, rhs)
 
     @_TypeError_to_NotImplemented
-    def __radd__(self, lhs: ArraySymbolLike) -> symbols.Add:
+    def __radd__(self: ArraySymbol, lhs: ArraySymbolLike) -> symbols.Add:
         return dwave.optimization.mathematical.add(lhs, self)
 
     def __bool__(self) -> typing.NoReturn:
@@ -209,22 +219,22 @@ class _ArraySymbolMixin(_SymbolMixin):
         raise ValueError("the truth value of an array symbol is ambiguous")
 
     @_TypeError_to_NotImplemented
-    def __eq__(self, rhs):
+    def __eq__(self: ArraySymbol, rhs: ArraySymbolLike) -> symbols.Equal:
         return dwave.optimization.mathematical.equal(self, rhs)
 
     @_TypeError_to_NotImplemented
-    def __ge__(self, rhs):
+    def __ge__(self: ArraySymbol, rhs: ArraySymbolLike) -> symbols.LessEqual:
         return dwave.optimization.mathematical.less_equal(rhs, self)
 
     def __getitem__(
-        self,
+        self: ArraySymbol,
         index: int
         | slice
         | types.EllipsisType
         | ArraySymbol
         | None
         | tuple[int | slice | types.EllipsisType | ArraySymbol | None, ...],
-    ) -> ArraySymbol:
+    ) -> symbols.AdvancedIndexing | symbols.BasicIndexing:
         if not isinstance(index, tuple):
             return self[(index,)]
 
@@ -272,35 +282,35 @@ class _ArraySymbolMixin(_SymbolMixin):
         yield from (self[i] for i in range(self.shape()[0]))
 
     @_TypeError_to_NotImplemented
-    def __le__(self, rhs):
+    def __le__(self: ArraySymbol, rhs: ArraySymbolLike) -> symbols.LessEqual:
         return dwave.optimization.mathematical.less_equal(self, rhs)
 
     @_TypeError_to_NotImplemented
-    def __matmul__(self, rhs) -> symbols.MatrixMultiply:
+    def __matmul__(self: ArraySymbol, rhs: ArraySymbolLike) -> symbols.MatrixMultiply:
         return dwave.optimization.mathematical.matmul(self, rhs)
 
     @_TypeError_to_NotImplemented
-    def __rmatmul__(self, lhs: ArraySymbolLike) -> symbols.MatrixMultiply:
+    def __rmatmul__(self: ArraySymbol, lhs: ArraySymbolLike) -> symbols.MatrixMultiply:
         return dwave.optimization.mathematical.matmul(lhs, self)
 
     @_TypeError_to_NotImplemented
-    def __mod__(self, rhs: ArraySymbolLike) -> symbols.Modulus:
+    def __mod__(self: ArraySymbol, rhs: ArraySymbolLike) -> symbols.Modulus:
         return dwave.optimization.mathematical.mod(self, rhs)
 
     @_TypeError_to_NotImplemented
-    def __rmod__(self, lhs: ArraySymbolLike) -> symbols.Modulus:
+    def __rmod__(self: ArraySymbol, lhs: ArraySymbolLike) -> symbols.Modulus:
         return dwave.optimization.mathematical.mod(lhs, self)
 
     @_TypeError_to_NotImplemented
-    def __mul__(self, rhs) -> symbols.Multiply:
+    def __mul__(self: ArraySymbol, rhs: ArraySymbolLike) -> symbols.Multiply:
         return dwave.optimization.mathematical.multiply(self, rhs)
 
     @_TypeError_to_NotImplemented
-    def __rmul__(self, lhs: ArraySymbolLike) -> symbols.Multiply:
+    def __rmul__(self: ArraySymbol, lhs: ArraySymbolLike) -> symbols.Multiply:
         return dwave.optimization.mathematical.multiply(lhs, self)
 
     @_TypeError_to_NotImplemented
-    def __imul__(self, rhs: ArraySymbolLike) -> symbols.NaryMultiply:
+    def __imul__(self: ArraySymbol, rhs: ArraySymbolLike) -> symbols.NaryMultiply:
         # If the user is doing *=, we make the assumption that they will want to
         # do it again, so we use NaryMultiply
         # Like NumPy, we only support this if the rhs can be broadcast to our
@@ -313,7 +323,7 @@ class _ArraySymbolMixin(_SymbolMixin):
         )
         return NaryMultiply(self, rhs)
 
-    def __neg__(self) -> symbols.Negative:
+    def __neg__(self: ArraySymbol) -> symbols.Negative:
         from dwave.optimization.symbols import Negative  # avoid circular import
 
         return Negative(self)
@@ -627,7 +637,12 @@ class _ArraySymbolMixin(_SymbolMixin):
     @abc.abstractmethod
     def ndim(self) -> int: ...
 
-    def prod(self, *, axis=None, initial=_NoValue):
+    def prod(
+        self,
+        *,
+        axis: int | tuple[int, ...] | None = None,
+        initial: _NoValueType | float | None = _NoValue,
+    ) -> symbols.Prod:
         r"""Create a symbol that returns the product of the array elements.
 
         Args:
@@ -761,7 +776,11 @@ class _ArraySymbolMixin(_SymbolMixin):
 
         return Reshape(self, shape)
 
-    def resize(self, shape, fill_value=None):
+    def resize(
+        self,
+        shape: ShapeLike,
+        fill_value: float | None = None,
+    ) -> symbols.Resize:
         """Create a symbol with the specified shape.
 
         Args:
@@ -804,7 +823,9 @@ class _ArraySymbolMixin(_SymbolMixin):
     @abc.abstractmethod
     def shape(self) -> tuple[int, ...]: ...
 
-    def _states_from_zipfile(self, zf, *, num_states, version):
+    def _states_from_zipfile(
+        self, zf: zipfile.ZipFile, *, num_states: int, version: tuple[int, int]
+    ):
         directory = f"nodes/{self.topological_index()}/"
 
         # Test whether we saved all of the state together. We can detect it
@@ -835,7 +856,9 @@ class _ArraySymbolMixin(_SymbolMixin):
             for i, state in enumerate(states):
                 self.set_state(i, state)
 
-    def _states_into_zipfile(self, zf, *, num_states, version):
+    def _states_into_zipfile(
+        self, zf: zipfile.ZipFile, *, num_states: int, version: tuple[int, int]
+    ):
         states = [self.state(i) if self.has_state(i) else None for i in range(num_states)]
 
         # If we have any missing states, or if the states don't all have the
@@ -864,7 +887,12 @@ class _ArraySymbolMixin(_SymbolMixin):
             with zf.open(f"{directory}states.npy", mode="w", force_zip64=True) as f:
                 np.save(f, states, allow_pickle=False)
 
-    def sum(self, *, axis=None, initial=_NoValue):
+    def sum(
+        self,
+        *,
+        axis: int | tuple[int, ...] | None = None,
+        initial: _NoValueType | float | None = _NoValue,
+    ) -> symbols.Sum:
         r"""Create a symbol that returns the sum of the array elements.
 
         Args:
@@ -909,6 +937,9 @@ class _ArraySymbolMixin(_SymbolMixin):
 
         return Sum(self, axis=axis, initial=initial)
 
+    @abc.abstractmethod
+    def topological_index(self) -> int: ...
+
 
 # We don't inherit from abc.ABC because Cython ends up ignoring it anyway.
 # We *do* still mark the methods and then we can check them in the tests.
@@ -921,10 +952,10 @@ class _StatesMixin:
     @_file_object_arg(arg_index=1, arg_name="file", mode="rb")  # convert path-like into file-like
     def from_file(
         self,
-        file,
+        file: str | os.PathLike[str] | typing.BinaryIO,
         *,
-        replace=True,  # undoc until supported
-        check_header=True,  # undocumented until fixed, see
+        replace: bool = True,  # undoc until supported
+        check_header: bool = True,  # undocumented until fixed, see
         # https://github.com/dwavesystems/dwave-optimization/issues/22
     ):
         """Construct states from the given file.
@@ -988,7 +1019,7 @@ class _StatesMixin:
         with zipfile.ZipFile(file, mode="r") as zf:
             self._from_zipfile(zf, version=version)
 
-    def from_future(self, future, result_hook):
+    def from_future(self, future: T, result_hook: typing.Callable[[Model, T], None]):
         """Populate the states from the result of a future computation.
 
         A :class:`~dwave.cloud.computation.Future` object is returned by the
@@ -1014,7 +1045,7 @@ class _StatesMixin:
         self._future = future
         self._result_hook = result_hook
 
-    def _from_zipfile(self, zf, *, version):
+    def _from_zipfile(self, zf: zipfile.ZipFile, *, version: tuple[int, int]):
         """Extract any states from the given zipfile.
 
         ``zf`` must be a :class:`zipfile.ZipFile`.
@@ -1057,14 +1088,14 @@ class _StatesMixin:
 
     @_future.setter
     @abc.abstractmethod
-    def _future(self, future): ...
+    def _future(self, future: object): ...
 
     @_file_object_arg(arg_index=1, arg_name="file", mode="wb")  # convert path-like into file-like
     def into_file(
         self,
-        file,
+        file: str | os.PathLike[str] | typing.BinaryIO,
         *,
-        version=None,
+        version: tuple[int, int] | None = None,
     ):
         """Serialize the states into an existing  file.
 
@@ -1201,7 +1232,7 @@ class _StatesMixin:
 
             self._into_zipfile(zf, num_states=num_states, version=version)
 
-    def _into_zipfile(self, zf, *, num_states, version):
+    def _into_zipfile(self, zf: zipfile.ZipFile, *, num_states: int, version: tuple[int, int]):
         """Save any states into the given zipfile.
 
         ``zf`` must be a :class:`zipfile.ZipFile`.
@@ -1247,20 +1278,20 @@ class _StatesMixin:
         if self._future is not None:
             # The existance of _future means that anything we do to the
             # state will block. So we remove it before calling the hook.
-            future = self._future
+            future: object = self._future
             self._future = None
-            result_hook = self._result_hook
+            result_hook: typing.Callable[[Model, object], None] = self._result_hook
             self._result_hook = None
 
             result_hook(self._model(), future)
 
     @property
     @abc.abstractmethod
-    def _result_hook(self) -> object: ...
+    def _result_hook(self) -> typing.Callable[[Model, object], None] | None: ...
 
     @_future.setter
     @abc.abstractmethod
-    def _result_hook(self, future): ...
+    def _result_hook(self, result_hook: typing.Callable[[Model, T], None] | None): ...
 
     @contextlib.contextmanager
     def to_file(self, **kwargs) -> typing.Generator[typing.BinaryIO]:
