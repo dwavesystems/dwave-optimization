@@ -126,7 +126,6 @@ class BinaryOpNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, BinaryOpNo
     /// @copydoc Array::sizeinfo()
     SizeInfo sizeinfo() const override { return this->sizeinfo_; }
 
- protected:
     [[no_unique_address]] BinaryOp op;
 
  private:
@@ -257,6 +256,9 @@ extern template class BinaryOpNode<op::add>;
 using AndNode = BinaryOpNode<op::logical_and>;
 extern template class BinaryOpNode<op::logical_and>;
 
+using BinaryExpressionOpNode = BinaryOpNode<op::binary_expression_op>;
+extern template class BinaryOpNode<op::binary_expression_op>;
+
 using DivideNode = BinaryOpNode<op::divide>;
 extern template class BinaryOpNode<op::divide>;
 
@@ -286,23 +288,5 @@ extern template class BinaryOpNode<op::subtract>;
 
 using XorNode = BinaryOpNode<op::logical_xor>;
 extern template class BinaryOpNode<op::logical_xor>;
-
-class BinaryExpressionNode : public BinaryOpNode<op::binary_expression_op> {
- public:
-    BinaryExpressionNode(op::binary_expression_op&& op, ArrayNode* lhs_ptr, ArrayNode* rhs_ptr) :
-        BinaryOpNode<op::binary_expression_op>(std::move(op), lhs_ptr, rhs_ptr) {}
-    BinaryExpressionNode(
-        std::shared_ptr<Graph> expression_ptr,
-        ArrayNode* lhs_ptr,
-        ArrayNode* rhs_ptr
-    ) :
-        BinaryOpNode<op::binary_expression_op>(
-            op::binary_expression_op(expression_ptr),
-            lhs_ptr,
-            rhs_ptr
-        ) {}
-
-    std::shared_ptr<Graph>& expression_ptr() { return op.expression_ptr; }
-};
 
 }  // namespace dwave::optimization

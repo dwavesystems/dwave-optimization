@@ -22,7 +22,7 @@ from dwave.optimization.libcpp.graph cimport ArrayNode
 from dwave.optimization.libcpp.nodes.binaryop cimport (
     AddNode,
     AndNode,
-    BinaryExpressionNode,
+    BinaryExpressionOpNode,
     DivideNode,
     EqualNode,
     LessEqualNode,
@@ -190,7 +190,7 @@ cdef class BinaryExpressionOp(ArraySymbol):
         if model != rhs.model:
             raise ValueError("both predecessors must be from the same model")
 
-        self.ptr = model._graph.emplace_node[BinaryExpressionNode](expr._owning_ptr, lhs.array_ptr, rhs.array_ptr)
+        self.ptr = model._graph.emplace_node[BinaryExpressionOpNode](expr._owning_ptr, lhs.array_ptr, rhs.array_ptr)
 
         self.initialize_arraynode(model, self.ptr)
 
@@ -198,7 +198,7 @@ cdef class BinaryExpressionOp(ArraySymbol):
     def _from_ptr(cls, model, capsule):
         cdef BinaryExpressionOp sym = super()._from_ptr(model, capsule)
 
-        sym.ptr = dynamic_cast_ptr[BinaryExpressionNode](sym.node_ptr)
+        sym.ptr = dynamic_cast_ptr[BinaryExpressionOpNode](sym.node_ptr)
         if not sym.ptr:
             raise TypeError(f"given pointer cannot construct a BinaryExpressionOp")
 
@@ -233,12 +233,12 @@ cdef class BinaryExpressionOp(ArraySymbol):
         """
         # Create a model from the shared_ptr held by the node. We need to be careful
         # not to modify it! That leads to undefined behavior.
-        cdef _Graph expr = _Graph.from_shared_ptr(Model, self.ptr.expression_ptr())
+        cdef _Graph expr = _Graph.from_shared_ptr(Model, self.ptr.op.expression_ptr)
         assert expr._graph.topologically_sorted()
         assert expr._lock_count > 0  
         with zf.open(directory + "expression.nl", mode="w") as f:
             expr.into_file(f)
 
-    cdef BinaryExpressionNode* ptr
+    cdef BinaryExpressionOpNode* ptr
 
-_register(BinaryExpressionOp, typeid(BinaryExpressionNode))
+_register(BinaryExpressionOp, typeid(BinaryExpressionOpNode))

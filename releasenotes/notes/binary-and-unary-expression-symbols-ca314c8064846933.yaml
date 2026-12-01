@@ -6,7 +6,7 @@ features:
     operation element-wise on their predecessor(s) result in an output of the
     same shape. Also, add the ``unary_expression_op`` and
     ``binary_expression_op`` C++ operators, and the corresponding
-    ``BinaryExpressionNode`` and ``UnaryExpressionNode`` nodes.
+    ``BinaryExpressionOpNode`` and ``UnaryExpressionOpNode`` nodes.
   - |
     Add an ``expression.hpp`` C++ header that contains a ``type_list`` of all
     the node types supported by these expressions (now used by the

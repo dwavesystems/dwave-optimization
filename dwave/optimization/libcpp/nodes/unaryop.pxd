@@ -57,5 +57,7 @@ cdef extern from "dwave-optimization/nodes/unaryop.hpp" namespace "dwave::optimi
     cdef cppclass TanhNode(ArrayNode):
         pass
 
-    cdef cppclass UnaryExpressionNode(ArrayNode):
-        shared_ptr[Graph] expression_ptr()
+    cdef cppclass UnaryExpressionOpNode(ArrayNode):
+        cppclass unary_expression_op:
+            shared_ptr[Graph] expression_ptr
+        unary_expression_op op

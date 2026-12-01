@@ -206,7 +206,6 @@ class UnaryOpNode : public ArrayOutputMixin<ArrayNode> {
     /// @copydoc Array::sizeinfo()
     SizeInfo sizeinfo() const override { return this->sizeinfo_; }
 
- protected:
     [[no_unique_address]] UnaryOp op;
 
  private:
@@ -349,14 +348,7 @@ extern template class UnaryOpNode<op::square>;
 using TanhNode = UnaryOpNode<op::tanh>;
 extern template class UnaryOpNode<op::tanh>;
 
-class UnaryExpressionNode : public UnaryOpNode<op::unary_expression_op> {
- public:
-    UnaryExpressionNode(op::unary_expression_op&& op, ArrayNode* node_ptr) :
-        UnaryOpNode<op::unary_expression_op>(std::move(op), node_ptr) {}
-    UnaryExpressionNode(std::shared_ptr<Graph> expression_ptr, ArrayNode* node_ptr) :
-        UnaryOpNode<op::unary_expression_op>(op::unary_expression_op(expression_ptr), node_ptr) {}
-
-    std::shared_ptr<Graph>& expression_ptr() { return op.expression_ptr; }
-};
+using UnaryExpressionOpNode = UnaryOpNode<op::unary_expression_op>;
+extern template class UnaryOpNode<op::unary_expression_op>;
 
 }  // namespace dwave::optimization

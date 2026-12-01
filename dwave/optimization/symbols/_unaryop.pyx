@@ -33,7 +33,7 @@ from dwave.optimization.libcpp.nodes.unaryop cimport (
     SquareNode,
     SqrtNode,
     TanhNode,
-    UnaryExpressionNode,
+    UnaryExpressionOpNode,
 )
 from dwave.optimization.expression import Expression
 from dwave.optimization.model import Model
@@ -189,7 +189,7 @@ cdef class UnaryExpressionOp(ArraySymbol):
         cdef _Graph model = operand.model
         cdef ArrayNode* cppoperand = (<ArraySymbol?>operand).array_ptr
 
-        self.ptr = model._graph.emplace_node[UnaryExpressionNode](expr._owning_ptr, cppoperand)
+        self.ptr = model._graph.emplace_node[UnaryExpressionOpNode](expr._owning_ptr, cppoperand)
 
         self.initialize_arraynode(model, self.ptr)
 
@@ -197,7 +197,7 @@ cdef class UnaryExpressionOp(ArraySymbol):
     def _from_ptr(cls, model, capsule):
         cdef UnaryExpressionOp sym = super()._from_ptr(model, capsule)
 
-        sym.ptr = dynamic_cast_ptr[UnaryExpressionNode](sym.node_ptr)
+        sym.ptr = dynamic_cast_ptr[UnaryExpressionOpNode](sym.node_ptr)
         if not sym.ptr:
             raise TypeError(f"given pointer cannot construct a UnaryExpressionOp")
 
@@ -232,12 +232,12 @@ cdef class UnaryExpressionOp(ArraySymbol):
         """
         # Create a model from the shared_ptr held by the node. We need to be careful
         # not to modify it! That leads to undefined behavior.
-        cdef _Graph expr = _Graph.from_shared_ptr(Model, self.ptr.expression_ptr())
+        cdef _Graph expr = _Graph.from_shared_ptr(Model, self.ptr.op.expression_ptr)
         assert expr._graph.topologically_sorted()
         assert expr._lock_count > 0  
         with zf.open(directory + "expression.nl", mode="w") as f:
             expr.into_file(f)
 
-    cdef UnaryExpressionNode* ptr
+    cdef UnaryExpressionOpNode* ptr
 
-_register(UnaryExpressionOp, typeid(UnaryExpressionNode))
+_register(UnaryExpressionOp, typeid(UnaryExpressionOpNode))

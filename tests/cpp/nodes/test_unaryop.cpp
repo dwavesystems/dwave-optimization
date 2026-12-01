@@ -596,10 +596,10 @@ TEST_CASE("UnaryOpNode - SquareRootNode") {
     }
 }
 
-TEST_CASE("UnaryOpNode - UnaryExpressionNode") {
+TEST_CASE("UnaryOpNode - UnaryExpressionOpNode") {
     auto graph = Graph();
 
-    GIVEN("A expression computing -3 * (x + 4), an integer node, and the UnaryExpressionNode") {
+    GIVEN("A expression computing -3 * (x + 4), an integer node, and the UnaryExpressionOpNode") {
         auto expression = Graph();
         expression.set_objective(expression.emplace_node<MultiplyNode>(
             expression.emplace_node<AddNode>(
@@ -613,7 +613,7 @@ TEST_CASE("UnaryOpNode - UnaryExpressionNode") {
         auto* i_ptr = graph.emplace_node<IntegerNode>(std::vector<ssize_t>{});
         auto* c_ptr = graph.emplace_node<AddNode>(i_ptr, graph.emplace_node<ConstantNode>(0.5));
 
-        auto* unexp_ptr = graph.emplace_node<UnaryExpressionNode>(
+        auto* unexp_ptr = graph.emplace_node<UnaryExpressionOpNode>(
             op::unary_expression_op{std::move(expression)}, c_ptr
         );
 
@@ -621,12 +621,12 @@ TEST_CASE("UnaryOpNode - UnaryExpressionNode") {
         i_ptr->initialize_state(state, {1});
         graph.initialize_state(state);
 
-        THEN("The output of the UnaryExpressionNode is correct") {
+        THEN("The output of the UnaryExpressionOpNode is correct") {
             CHECK_THAT(unexp_ptr->view(state), RangeEquals({-16.5}));
         }
     }
 
-    GIVEN("A expression computing -3 * (x + 4), an integer node, and the UnaryExpressionNode") {
+    GIVEN("A expression computing -3 * (x + 4), an integer node, and the UnaryExpressionOpNode") {
         auto expression = Graph();
         expression.set_objective(expression.emplace_node<MultiplyNode>(
             expression.emplace_node<AddNode>(
@@ -643,7 +643,7 @@ TEST_CASE("UnaryOpNode - UnaryExpressionNode") {
         auto* i_ptr = graph.emplace_node<IntegerNode>(std::vector<ssize_t>{}, 0, 3);
         auto* c_ptr = graph.emplace_node<AddNode>(i_ptr, graph.emplace_node<ConstantNode>(-4.5));
 
-        auto* unexp_ptr = graph.emplace_node<UnaryExpressionNode>(
+        auto* unexp_ptr = graph.emplace_node<UnaryExpressionOpNode>(
             op::unary_expression_op{std::move(expression)}, c_ptr
         );
 
@@ -651,14 +651,14 @@ TEST_CASE("UnaryOpNode - UnaryExpressionNode") {
         i_ptr->initialize_state(state, {1});
         graph.initialize_state(state);
 
-        THEN("The output of the UnaryExpressionNode is correct") {
+        THEN("The output of the UnaryExpressionOpNode is correct") {
             CHECK_THAT(unexp_ptr->view(state), RangeEquals({-1.5}));
         }
     }
 
     GIVEN(
         "A expression computing -3 * (x + 4) over integers, an integer node, and the "
-        "UnaryExpressionNode"
+        "UnaryExpressionOpNode"
     ) {
         auto expression = Graph();
         expression.set_objective(expression.emplace_node<MultiplyNode>(
@@ -679,13 +679,13 @@ TEST_CASE("UnaryOpNode - UnaryExpressionNode") {
         auto exp_op1 = op::unary_expression_op{std::move(expression)};
         auto exp_op2 = exp_op1;
 
-        auto* unexp_ptr = graph.emplace_node<UnaryExpressionNode>(std::move(exp_op1), i_ptr);
+        auto* unexp_ptr = graph.emplace_node<UnaryExpressionOpNode>(std::move(exp_op1), i_ptr);
 
-        THEN("The UnaryExpressionNode is integral") { CHECK(unexp_ptr->integral()); }
+        THEN("The UnaryExpressionOpNode is integral") { CHECK(unexp_ptr->integral()); }
 
         AND_GIVEN("A non-integral predecessor node") {
             auto* a_ptr = graph.emplace_node<AddNode>(i_ptr, graph.emplace_node<ConstantNode>(1.3));
-            CHECK_THROWS(UnaryExpressionNode(std::move(exp_op2), a_ptr));
+            CHECK_THROWS(UnaryExpressionOpNode(std::move(exp_op2), a_ptr));
         }
     }
 
@@ -700,10 +700,10 @@ TEST_CASE("UnaryOpNode - UnaryExpressionNode") {
         auto* i_ptr = graph.emplace_node<IntegerNode>(std::vector<ssize_t>{}, -5, 5);
 
         THEN("UnaryExpressionNodes created from them show as unequal to each") {
-            auto* unexp0_ptr = graph.emplace_node<UnaryExpressionNode>(
+            auto* unexp0_ptr = graph.emplace_node<UnaryExpressionOpNode>(
                 op::unary_expression_op{std::move(exp0)}, i_ptr
             );
-            auto* unexp1_ptr = graph.emplace_node<UnaryExpressionNode>(
+            auto* unexp1_ptr = graph.emplace_node<UnaryExpressionOpNode>(
                 op::unary_expression_op{std::move(exp1)}, i_ptr
             );
 

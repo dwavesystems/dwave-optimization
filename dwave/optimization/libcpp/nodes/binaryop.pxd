@@ -24,8 +24,10 @@ cdef extern from "dwave-optimization/nodes/binaryop.hpp" namespace "dwave::optim
     cdef cppclass AndNode(ArrayNode):
         pass
 
-    cdef cppclass BinaryExpressionNode(ArrayNode):
-        shared_ptr[Graph] expression_ptr()
+    cdef cppclass BinaryExpressionOpNode(ArrayNode):
+        cppclass binary_expression_op:
+            shared_ptr[Graph] expression_ptr
+        binary_expression_op op
 
     cdef cppclass DivideNode(ArrayNode):
         pass
