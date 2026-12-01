@@ -100,11 +100,7 @@ cdef object symbol_from_ptr(Model model, Node* node_ptr):
     return cls._from_ptr(model, cap)
 
 
-cdef class _Empty:
-    pass
-
-
-cdef class Model(_Empty, _ModelMixin):
+cdef class Model(_DynamicAttributes, _ModelMixin):
     """Nonlinear model.
 
     The nonlinear model represents a general optimization problem with an

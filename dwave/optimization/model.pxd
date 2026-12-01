@@ -31,11 +31,19 @@ cdef void _register(object cls, const type_info& typeinfo)
 cdef object symbol_from_ptr(Model model, Node* ptr)
 
 
+# Extension types can only inherit from Python classes second. So we need
+# an empty extension type to inherit from first.
 cdef class _Empty:
     pass
 
+# Model wants a __dict__ attribute but it seems like (as of Cython 3.3.2) having
+# both __dict__ and __weakref__ on the same class causes issues with the limited
+# api. So we instead put the __dict__ on an inherited base class.
+cdef class _DynamicAttributes:
+    cdef dict __dict__
 
-cdef class Model(_Empty):
+
+cdef class Model(_DynamicAttributes):
     @staticmethod
     cdef Model from_shared_ptr(object cls, shared_ptr[Graph])
 
@@ -50,8 +58,6 @@ cdef class Model(_Empty):
 
     # Make the Model class weak referenceable
     cdef object __weakref__
-
-    cdef dict __dict__
 
     # The lifespan of the C++ Graph is managed by a shared_ptr<Graph>, but
     # we add an additional (redundant) Graph* because Cython knows what to do
