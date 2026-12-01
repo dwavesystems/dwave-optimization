@@ -14,17 +14,23 @@
 
 #pragma once
 
-#include "dwave-optimization/nodes/constants.hpp"
+#include "dwave-optimization/graph.hpp"
 #include "dwave-optimization/operator.hpp"
 #include "dwave-optimization/type_list.hpp"
 
+/// Dev note: all the binary/unary op nodes have to be forward-declared and we cannot use the
+/// `using` aliases defined in the nodes headers. Otherwise, we get a circular dependency because of
+/// the binary/unary operators that depend on this list. We forward-declare the other nodes for
+/// consistency.
 namespace dwave::optimization {
 
-// Forward declaration
 template <class BinaryOp>
 class BinaryOpNode;
 
-// Forward declaration
+class ConstantNode;
+
+class InputNode;
+
 template <class UnaryOp>
 class UnaryOpNode;
 
@@ -32,7 +38,6 @@ class UnaryOpNode;
 
 namespace dwave::optimization::op {
 
-// Forward declarations
 struct add;
 struct divide;
 struct equal;
@@ -52,9 +57,6 @@ struct subtract;
 namespace dwave::optimization::expression {
 
 /// The node types that are allowed to be used in the expression.
-/// Dev note: all the binary/unary op nodes have to be forward-declared and we cannot use the using
-/// aliases defined in the headers where they are defined. Otherwise, we get a circular dependency
-/// because of the binary/unary operators that depend on this list.
 using SupportedNodes = type_list<
     BinaryOpNode<op::add>,          // AddNode
     BinaryOpNode<op::divide>,       // DivideNode

@@ -125,7 +125,6 @@ class _BinaryOpSymbol(ArraySymbol):
 
 
 cdef class BinaryExpressionOp(ArraySymbol):
-    # TODO: fix docstring
     """Performs arbitrary operation element-wise over operand symbol.
 
     .. note:: This symbol is used by direct instantiation, as shown in the
