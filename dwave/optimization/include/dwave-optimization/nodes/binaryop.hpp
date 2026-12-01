@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <array>
 #include <cassert>
+#include <cmath>
 #include <concepts>
 #include <limits>
 #include <span>
@@ -147,20 +148,14 @@ class BinaryOpNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, BinaryOpNo
             // If we're doing division by a node that can be represented in the
             // long long range, then we use that overload instead
 
-            // We treat "integral" divisors with out-of-bounds domains as non-integral
-            auto integral = [](const Array* ptr) -> bool {
-                if (not ptr->integral()) return false;
-                if (ptr->min() <=
-                    static_cast<long double>(std::numeric_limits<long long>::lowest())) {
-                    return false;
-                }
-                if (ptr->max() >= static_cast<long double>(std::numeric_limits<long long>::max())) {
-                    return false;
-                }
-                return true;
-            };
+            // Get the smallest/largest value that can be cast from `double` to `long long`.
+            using LL = std::numeric_limits<long long>;
+            constexpr double min = static_cast<double>(LL::lowest());
+            constexpr double max = static_cast<double>(LL::max() / 2 + 1) * 2;
 
-            if (integral(rhs_ptr)) {
+            // check whether we're safely integral - that is that we can cast the
+            // min/max to `long long`.
+            if (rhs_ptr->integral() and min <= rhs_ptr->min() and rhs_ptr->max() <= max) {
                 auto rhs_enclosure = interval<long long>(rhs_ptr->min(), rhs_ptr->max());
                 return op(lhs_enclosure, rhs_enclosure);
             }
