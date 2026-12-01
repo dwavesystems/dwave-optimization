@@ -927,6 +927,26 @@ TEST_CASE("BinaryOpNode - DivideNode") {
         CHECK(a_ptr->min() <= std::numeric_limits<double>::lowest());
         CHECK(a_ptr->max() >= std::numeric_limits<double>::max());
     }
+
+    GIVEN("a denominator with large integer domain") {
+        auto* x_ptr = graph.emplace_node<ConstantNode>(1);
+
+        // Get a max-domain integer. In the future we might lock InputNode down
+        // more, but for now it's an easy way to get something "out of bounds".
+        auto* y_ptr = graph.emplace_node<InputNode>(
+            std::vector<ssize_t>{},
+            0,
+            2000000000000,  // very large integer value
+            true
+        );
+        REQUIRE(y_ptr->integral());  // otherwise the test doesn't make sense
+
+        auto* a_ptr = graph.emplace_node<DivideNode>(x_ptr, y_ptr);
+
+        CHECK(not a_ptr->integral());
+        CHECK(a_ptr->min() == 0);
+        CHECK(a_ptr->max() == 1);  // used integer logic
+    }
 }
 
 TEST_CASE("BinaryOpNode - SubtractNode") {
