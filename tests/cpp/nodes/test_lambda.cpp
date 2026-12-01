@@ -19,6 +19,7 @@
 #include <catch2/matchers/catch_matchers_all.hpp>
 
 #include "dwave-optimization/graph.hpp"
+#include "dwave-optimization/nodes/binaryop.hpp"
 #include "dwave-optimization/nodes/collections.hpp"
 #include "dwave-optimization/nodes/constants.hpp"
 #include "dwave-optimization/nodes/flow.hpp"
@@ -27,6 +28,7 @@
 #include "dwave-optimization/nodes/numbers.hpp"
 #include "dwave-optimization/nodes/reduce.hpp"
 #include "dwave-optimization/nodes/testing.hpp"
+#include "dwave-optimization/nodes/unaryop.hpp"
 
 namespace dwave::optimization {
 

@@ -1006,6 +1006,7 @@ TEST_CASE("BinaryOpNode - BinaryExpressionNode") {
             ),
             expression.emplace_node<ConstantNode>(-3)
         ));
+        expression.topological_sort();
         REQUIRE(not expression.objective()->integral());
 
         auto* i_ptr = graph.emplace_node<IntegerNode>(std::vector<ssize_t>{});
@@ -1034,6 +1035,7 @@ TEST_CASE("BinaryOpNode - BinaryExpressionNode") {
             expression.emplace_node<AddNode>(inp0_ptr, inp1_ptr),
             expression.emplace_node<ConstantNode>(-3)
         ));
+        expression.topological_sort();
         REQUIRE(not expression.objective()->integral());
         REQUIRE(expression.objective()->min() == -3);
         REQUIRE(expression.objective()->max() == 15);
@@ -1070,6 +1072,7 @@ TEST_CASE("BinaryOpNode - BinaryExpressionNode") {
             ),
             expression.emplace_node<ConstantNode>(-3)
         ));
+        expression.topological_sort();
 
         REQUIRE(expression.objective()->integral());
 
@@ -1094,10 +1097,12 @@ TEST_CASE("BinaryOpNode - BinaryExpressionNode") {
         auto exp0 = Graph();
         exp0.emplace_node<InputNode>();
         exp0.set_objective(exp0.emplace_node<InputNode>());
+        exp0.topological_sort();
 
         auto exp1 = Graph();
         exp1.emplace_node<InputNode>();
         exp1.set_objective(exp1.emplace_node<InputNode>(std::vector<ssize_t>{}, -5, 5, false));
+        exp1.topological_sort();
 
         auto* i_ptr = graph.emplace_node<IntegerNode>(std::vector<ssize_t>{}, -5, 5);
         auto* j_ptr = graph.emplace_node<IntegerNode>(std::vector<ssize_t>{}, -5, 5);

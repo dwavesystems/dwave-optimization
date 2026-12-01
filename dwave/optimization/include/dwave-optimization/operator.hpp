@@ -25,10 +25,16 @@
 #include <utility>
 
 #include "dwave-optimization/common.hpp"
+#include "dwave-optimization/expression.hpp"
 #include "dwave-optimization/graph.hpp"
 #include "dwave-optimization/interval.hpp"
 #include "dwave-optimization/nodes/inputs.hpp"
 #include "dwave-optimization/typing.hpp"
+
+namespace dwave::optimization::expression {
+// Forward declaration
+void validate_expression(const Graph& expression);
+}  // namespace dwave::optimization::expression
 
 namespace dwave::optimization::op {
 
@@ -1155,12 +1161,10 @@ struct unary_expression_op : mixins::UnaryOpMixin<unary_expression_op> {
         unary_expression_op(std::make_shared<Graph>(std::move(expression))) {};
 
     unary_expression_op(std::shared_ptr<Graph> expression_ptr) : expression_ptr(expression_ptr) {
-        if (expression_ptr->num_decisions() != 0) {
-            throw std::invalid_argument("Given expression should not have any decision variables");
-        } else if (expression_ptr->num_inputs() != 1) {
+        expression::validate_expression(*expression_ptr);
+
+        if (expression_ptr->num_inputs() != 1) {
             throw std::invalid_argument("Given expression should have exactly one input");
-        } else if (not expression_ptr->objective()) {
-            throw std::invalid_argument("Given expression must have the objective set");
         }
     };
 
@@ -1239,12 +1243,10 @@ struct binary_expression_op : mixins::BinaryOpMixin<binary_expression_op> {
         binary_expression_op(std::make_shared<Graph>(std::move(expression))) {};
 
     binary_expression_op(std::shared_ptr<Graph> expression_ptr) : expression_ptr(expression_ptr) {
-        if (expression_ptr->num_decisions() != 0) {
-            throw std::invalid_argument("Given expression should not have any decision variables");
-        } else if (expression_ptr->num_inputs() != 2) {
+        expression::validate_expression(*expression_ptr);
+
+        if (expression_ptr->num_inputs() != 2) {
             throw std::invalid_argument("Given expression should have exactly two inputs");
-        } else if (not expression_ptr->objective()) {
-            throw std::invalid_argument("Given expression must have the objective set");
         }
     };
 

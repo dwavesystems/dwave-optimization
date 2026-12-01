@@ -20,9 +20,12 @@
 #include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include "catch2/matchers/catch_matchers.hpp"
+#include "catch2/matchers/catch_matchers_string.hpp"
 #include "dwave-optimization/interval.hpp"
 #include "dwave-optimization/nodes/binaryop.hpp"
 #include "dwave-optimization/nodes/constants.hpp"
+#include "dwave-optimization/nodes/manipulation.hpp"
 #include "dwave-optimization/operator.hpp"
 #include "dwave-optimization/typing.hpp"
 
@@ -1824,6 +1827,7 @@ TEST_CASE("unary_expression_op") {
                 std::vector<ssize_t>{}, std::nullopt, std::nullopt, false
             )
         );
+        expression.topological_sort();
 
         THEN("Can create a unary_expression_op and it has the correct domain") {
             op::unary_expression_op expr_op{std::move(expression)};
@@ -1854,6 +1858,7 @@ TEST_CASE("unary_expression_op") {
             1e40,
             false
         ));
+        expression.topological_sort();
 
         THEN("Can create a unary_expression_op and it has the correct domain") {
             op::unary_expression_op expr_op{std::move(expression)};
@@ -1876,6 +1881,7 @@ TEST_CASE("unary_expression_op") {
         expression.set_objective(expression.emplace_node<InputNode>(
             std::vector<ssize_t>{}, std::nullopt, std::nullopt, true
         ));
+        expression.topological_sort();
 
         THEN("Can create a unary_expression_op and it has the correct domain") {
             op::unary_expression_op expr_op{std::move(expression)};
@@ -1897,6 +1903,22 @@ TEST_CASE("unary_expression_op") {
             );
         }
     }
+
+    GIVEN("An expression with an unsupported node type") {
+        STATIC_REQUIRE(not expression::SupportedNodes::contains<SizeNode>());
+        auto expression = Graph();
+        expression.set_objective(
+            expression.emplace_node<SizeNode>(expression.emplace_node<InputNode>())
+        );
+        expression.topological_sort();
+
+        THEN("Cannot create a unary_expression_op using this expression") {
+            CHECK_THROWS_WITH(
+                unary_expression_op(std::move(expression)),
+                Catch::Matchers::ContainsSubstring("expression contains an unsupported node type")
+            );
+        }
+    }
 }
 
 TEST_CASE("binary_expression_op") {
@@ -1911,6 +1933,7 @@ TEST_CASE("binary_expression_op") {
                 std::vector<ssize_t>{}, std::nullopt, std::nullopt, false
             )
         ));
+        expression.topological_sort();
 
         THEN("Can create a binary_expression_op and it has the correct domain") {
             op::binary_expression_op expr_op{std::move(expression)};
@@ -1954,6 +1977,7 @@ TEST_CASE("binary_expression_op") {
         auto* inp1_ptr =
             expression.emplace_node<InputNode>(std::vector<ssize_t>{}, -5, 1e40, false);
         expression.set_objective(expression.emplace_node<AddNode>(inp0_ptr, inp1_ptr));
+        expression.topological_sort();
 
         THEN("Can create a binary_expression_op and it has the correct domain") {
             op::binary_expression_op expr_op{std::move(expression)};
@@ -1996,6 +2020,7 @@ TEST_CASE("binary_expression_op") {
                 std::vector<ssize_t>{}, std::nullopt, std::nullopt, true
             )
         ));
+        expression.topological_sort();
 
         THEN("Can create a binary_expression_op and it has the correct domain") {
             op::binary_expression_op expr_op{std::move(expression)};
@@ -2032,6 +2057,25 @@ TEST_CASE("binary_expression_op") {
                     )
                 }
             );
+        }
+
+        GIVEN("An expression with an unsupported node type") {
+            STATIC_REQUIRE(not expression::SupportedNodes::contains<SizeNode>());
+            auto expression = Graph();
+            expression.emplace_node<InputNode>();
+            expression.set_objective(
+                expression.emplace_node<SizeNode>(expression.emplace_node<InputNode>())
+            );
+            expression.topological_sort();
+
+            THEN("Cannot create a binary_expression_op using this expression") {
+                CHECK_THROWS_WITH(
+                    binary_expression_op(std::move(expression)),
+                    Catch::Matchers::ContainsSubstring(
+                        "expression contains an unsupported node type"
+                    )
+                );
+            }
         }
     }
 }

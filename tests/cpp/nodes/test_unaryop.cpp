@@ -607,6 +607,7 @@ TEST_CASE("UnaryOpNode - UnaryExpressionNode") {
             ),
             expression.emplace_node<ConstantNode>(-3)
         ));
+        expression.topological_sort();
         REQUIRE(not expression.objective()->integral());
 
         auto* i_ptr = graph.emplace_node<IntegerNode>(std::vector<ssize_t>{});
@@ -634,6 +635,7 @@ TEST_CASE("UnaryOpNode - UnaryExpressionNode") {
             ),
             expression.emplace_node<ConstantNode>(-3)
         ));
+        expression.topological_sort();
         REQUIRE(not expression.objective()->integral());
         REQUIRE(expression.objective()->min() == -9);
         REQUIRE(expression.objective()->max() == 3);
@@ -668,6 +670,7 @@ TEST_CASE("UnaryOpNode - UnaryExpressionNode") {
             ),
             expression.emplace_node<ConstantNode>(-3)
         ));
+        expression.topological_sort();
 
         REQUIRE(expression.objective()->integral());
 
@@ -689,8 +692,10 @@ TEST_CASE("UnaryOpNode - UnaryExpressionNode") {
     GIVEN("Two different expressions") {
         auto exp0 = Graph();
         exp0.set_objective(exp0.emplace_node<InputNode>());
+        exp0.topological_sort();
         auto exp1 = Graph();
         exp1.set_objective(exp1.emplace_node<InputNode>(std::vector<ssize_t>{}, -5, 5, false));
+        exp1.topological_sort();
 
         auto* i_ptr = graph.emplace_node<IntegerNode>(std::vector<ssize_t>{}, -5, 5);
 

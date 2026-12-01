@@ -18,6 +18,7 @@
 
 #include "_state.hpp"
 #include "dwave-optimization/array.hpp"
+#include "dwave-optimization/expression.hpp"
 #include "dwave-optimization/graph.hpp"
 #include "dwave-optimization/nodes/inputs.hpp"
 #include "dwave-optimization/state.hpp"
@@ -72,48 +73,11 @@ void AccumulateZipNode::check(
     array_or_double initial
 ) {
     // First, let's check that the expression is valid
-    {
-        if (!expression.topologically_sorted()) {
-            throw std::invalid_argument("expression must be topologically sorted");
-        }
+    expression::validate_expression(expression);
 
-        if (!expression.objective()) {
-            throw std::invalid_argument("expression must have an objective set");
-        }
-
-        if (expression.num_decisions()) {
-            throw std::invalid_argument("expression must not have any decisions");
-        }
-
-        if (expression.num_inputs() < 2) {
-            throw std::invalid_argument("expression must have at least two inputs");
-        }
-
-        for (const auto& node_uptr : expression.nodes()) {
-            const Node* const node_ptr = node_uptr.get();
-            const ArrayNode* const array_ptr = dynamic_cast<const ArrayNode*>(node_uptr.get());
-
-            if (!array_ptr) {
-                throw std::invalid_argument(
-                    std::string("expression must contain only array nodes, ") + node_ptr->repr() +
-                    " is not supported"
-                );
-            }
-
-            if (!supported_node_types::add_const::add_pointer::check(node_ptr)) {
-                throw std::invalid_argument(
-                    std::string("expression contains an unsupported node type, ") +
-                    node_ptr->repr() + " is not supported"
-                );
-            }
-
-            if (array_ptr->ndim() != 0) {
-                throw std::invalid_argument(
-                    std::string("expression nodes should all be scalars, ") + node_ptr->repr() +
-                    " is " + std::to_string(array_ptr->ndim()) + " dimensional"
-                );
-            }
-        }
+    // And that it has at least two inputs (one for previous value, and at least one operand)
+    if (expression.num_inputs() < 2) {
+        throw std::invalid_argument("expression must have at least two inputs");
     }
 
     // Check the shape of the initial value
