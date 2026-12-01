@@ -12,10 +12,14 @@
 //    See the License for the specific language governing permissions and
 //    limitations under the License.
 
+#include <limits>
+#include <vector>
+
 #include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_range_equals.hpp>
 
+#include "dwave-optimization/common.hpp"
 #include "dwave-optimization/graph.hpp"
 #include "dwave-optimization/nodes/binaryop.hpp"
 #include "dwave-optimization/nodes/collections.hpp"
@@ -564,6 +568,28 @@ TEST_CASE("UnaryOpNode - SquareNode") {
                 static_cast<std::size_t>(2000000000) * static_cast<std::size_t>(2000000000)
             );
         }
+    }
+
+    GIVEN("x with large domains") {
+        // Get a max-domain integer. In the future we might lock InputNode down
+        // more, but for now it's an easy way to get something "out of bounds".
+        auto* x_ptr = graph.emplace_node<InputNode>(
+            std::vector<ssize_t>{},
+            std::numeric_limits<double>::lowest(),
+            std::numeric_limits<double>::max(),
+            true
+        );
+        REQUIRE(x_ptr->integral());  // otherwise the test doesn't make sense
+        REQUIRE(x_ptr->min() <= std::numeric_limits<double>::lowest());
+        REQUIRE(x_ptr->max() >= std::numeric_limits<double>::max());
+
+        auto* a_ptr = graph.emplace_node<SquareNode>(x_ptr);
+
+        CHECK(a_ptr->integral());
+
+        // We don't end up being limited to the integer range for integral types
+        CHECK(a_ptr->min() == 0);
+        CHECK(a_ptr->max() >= std::numeric_limits<double>::max());
     }
 }
 

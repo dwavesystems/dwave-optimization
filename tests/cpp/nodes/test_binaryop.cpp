@@ -695,6 +695,28 @@ TEST_CASE("BinaryOpNode - MultiplyNode") {
 
         CHECK_THAT(z_ptr->shape(state), RangeEquals({1}));
     }
+
+    GIVEN("x with large domains") {
+        // Get a max-domain integer. In the future we might lock InputNode down
+        // more, but for now it's an easy way to get something "out of bounds".
+        auto* x_ptr = graph.emplace_node<InputNode>(
+            std::vector<ssize_t>{},
+            std::numeric_limits<double>::lowest(),
+            std::numeric_limits<double>::max(),
+            true
+        );
+        REQUIRE(x_ptr->integral());  // otherwise the test doesn't make sense
+        REQUIRE(x_ptr->min() <= std::numeric_limits<double>::lowest());
+        REQUIRE(x_ptr->max() >= std::numeric_limits<double>::max());
+
+        auto* a_ptr = graph.emplace_node<AddNode>(x_ptr, x_ptr);
+
+        CHECK(a_ptr->integral());
+
+        // We don't end up being limited to the integer range for integral types
+        CHECK(a_ptr->min() <= std::numeric_limits<double>::lowest());
+        CHECK(a_ptr->max() >= std::numeric_limits<double>::max());
+    }
 }
 
 TEST_CASE("BinaryOpNode - DivideNode") {
@@ -882,6 +904,28 @@ TEST_CASE("BinaryOpNode - DivideNode") {
 
         CHECK(y_ptr->max() == 1);   // 1 / 1
         CHECK(y_ptr->min() == -1);  // 1 / -1
+    }
+
+    GIVEN("a denominator with large domains") {
+        auto* x_ptr = graph.emplace_node<ConstantNode>(1);
+
+        // Get a max-domain integer. In the future we might lock InputNode down
+        // more, but for now it's an easy way to get something "out of bounds".
+        auto* y_ptr = graph.emplace_node<InputNode>(
+            std::vector<ssize_t>{},
+            std::numeric_limits<double>::lowest(),
+            std::numeric_limits<double>::max(),
+            true
+        );
+        REQUIRE(y_ptr->integral());  // otherwise the test doesn't make sense
+        REQUIRE(y_ptr->min() <= std::numeric_limits<double>::lowest());
+        REQUIRE(y_ptr->max() >= std::numeric_limits<double>::max());
+
+        auto* a_ptr = graph.emplace_node<DivideNode>(x_ptr, y_ptr);
+
+        CHECK(not a_ptr->integral());  // out of range so not integral for divide
+        CHECK(a_ptr->min() <= std::numeric_limits<double>::lowest());
+        CHECK(a_ptr->max() >= std::numeric_limits<double>::max());
     }
 }
 

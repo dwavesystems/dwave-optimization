@@ -20,7 +20,6 @@
 #include <ranges>
 #include <span>
 #include <stdexcept>
-#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -237,41 +236,36 @@ class UnaryOpNode : public ArrayOutputMixin<ArrayNode> {
 
     // Calculate the min/max of the op applied to array_ptr
     static interval<double> calculate_domain_(const UnaryOp& op, const Array* array_ptr) {
-        std::variant<interval<double>, interval<long long>> array_domain;
-        if (array_ptr->integral() and std::invocable<UnaryOp, long long>) {
-            array_domain = interval<long long>(array_ptr->min(), array_ptr->max());
-        } else if constexpr (std::invocable<UnaryOp, double>) {
-            array_domain = interval<double>(array_ptr->min(), array_ptr->max());
-        } else {
-            throw std::invalid_argument("Predecessor has incompatible output type with operator");
+        interval<double> array_domain = interval<double>(array_ptr->min(), array_ptr->max());
+
+        // We'd like to use the integer overloads of our various operators to
+        // calculate the domains in the case of integral predecessors. But unfortunately
+        // that would lead to incorrect bounds in many cases. So instead we call out an
+        // enumerated list of exceptions here.
+
+        if constexpr (std::same_as<UnaryOp, op::sqrt>) {
+            if (not(array_domain <= op.template domain<double>()[0])) {
+                throw std::invalid_argument("SquareRoot's predecessors must be non-negative");
+            }
+        }
+        if constexpr (std::same_as<UnaryOp, op::log>) {
+            if (not(array_domain <= op.template domain<double>()[0])) {
+                throw std::invalid_argument("Log's predecessors must be non-negative");
+            }
         }
 
-        // The range of our UnaryOp, i.e. the output min/max of our UnaryOpNode
-        return std::visit(
-            [&op]<DType T>(const interval<T>& domain) -> interval<double> {
-                if constexpr (std::same_as<UnaryOp, op::sqrt>) {
-                    if (not(domain <= UnaryOp::template domain<double>()[0])) {
-                        throw std::invalid_argument(
-                            "SquareRoot's predecessors must be non-negative"
-                        );
-                    }
-                }
-                if constexpr (std::same_as<UnaryOp, op::log>) {
-                    if (not(domain <= UnaryOp::template domain<double>()[0])) {
-                        throw std::invalid_argument("Log's predecessors must be non-negative");
-                    }
-                }
+        if (not(array_domain <= op.template domain<double>()[0])) {
+            throw std::invalid_argument(
+                "Predecessor has output range that is not contained with the domain of the "
+                "operator"
+            );
+        }
 
-                if (not(domain <= op.template domain<T>()[0])) {
-                    throw std::invalid_argument(
-                        "Predecessor has output range that is not contained with the domain of the "
-                        "operator"
-                    );
-                }
-                return op(domain);
-            },
-            array_domain
-        );
+        // All the other ufuncs should have unbounded domains but as a sanity check...
+        assert(array_domain <= op.template domain<double>()[0]);
+
+        // The range of our UnaryOp, i.e. the output min/max of our UnaryOpNode
+        return op(array_domain);
     }
 
     // Determine whether the op applied to array_ptr will always result in an
@@ -288,9 +282,9 @@ class UnaryOpNode : public ArrayOutputMixin<ArrayNode> {
 
         // Otherwise, we ask our op what an integer input would result in.
         if (array_ptr->integral()) {
-            return std::integral<decltype(op(int()))>;
+            return std::integral<decltype(op((long long){}))>;
         } else {
-            return std::integral<decltype(op(double()))>;
+            return std::integral<decltype(op(double{}))>;
         }
     }
 
