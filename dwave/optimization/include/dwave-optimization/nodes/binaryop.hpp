@@ -17,11 +17,12 @@
 #include <algorithm>
 #include <array>
 #include <cassert>
+#include <cmath>
 #include <concepts>
+#include <limits>
 #include <span>
 #include <stdexcept>
 #include <utility>
-#include <variant>
 
 #include "dwave-optimization/array.hpp"
 #include "dwave-optimization/common.hpp"
@@ -41,14 +42,26 @@ class BinaryOpNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, BinaryOpNo
         ),
         op(std::move(op)),
         operands_({lhs_ptr, rhs_ptr}),
-        domain_(calculate_domain_(op, operands_[0], operands_[1])),
-        integral_(calculate_integral_(op, operands_[0], operands_[1])),
+        domain_(calculate_domain_(this->op, operands_[0], operands_[1])),
+        integral_(calculate_integral_(this->op, operands_[0], operands_[1])),
         sizeinfo_(calculate_sizeinfo_(shape(), operands_[0], operands_[1])) {
+        if constexpr (std::same_as<BinaryOp, op::binary_expression_op>) {
+            // Check that the integrality of the predecessor and the expression match
+            if ((this->op.domain_integrality()[0] and not lhs_ptr->integral()) or
+                (this->op.domain_integrality()[1] and not rhs_ptr->integral())) {
+                throw std::invalid_argument(
+                    "Predecessor must be integral if the expression input is integral"
+                );
+            }
+        }
+
         this->add_predecessor_(lhs_ptr);
         this->add_predecessor_(rhs_ptr);
     }
 
-    BinaryOpNode(ArrayNode* lhs_ptr, ArrayNode* rhs_ptr) : BinaryOpNode({}, lhs_ptr, rhs_ptr) {}
+    BinaryOpNode(ArrayNode* lhs_ptr, ArrayNode* rhs_ptr)
+        requires(std::default_initializable<BinaryOp>)
+        : BinaryOpNode({}, lhs_ptr, rhs_ptr) {}
 
     /// @copydoc Array::buff()
     const double* buff(const State& state) const override;
@@ -114,40 +127,70 @@ class BinaryOpNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, BinaryOpNo
     /// @copydoc Array::sizeinfo()
     SizeInfo sizeinfo() const override { return this->sizeinfo_; }
 
+    [[no_unique_address]] BinaryOp op;
+
  private:
     static interval<double> calculate_domain_(
-        BinaryOp& op,
+        const BinaryOp& op,
         const Array* lhs_ptr,
         const Array* rhs_ptr
     ) {
-        std::variant<interval<double>, interval<long long>> lhs_enclosure;
-        if (lhs_ptr->integral()) {
-            lhs_enclosure = interval<long long>(lhs_ptr->min(), lhs_ptr->max());
-        } else {
-            lhs_enclosure = interval<double>(lhs_ptr->min(), lhs_ptr->max());
+        auto lhs_enclosure = interval<double>(lhs_ptr->min(), lhs_ptr->max());
+        auto rhs_enclosure = interval<double>(rhs_ptr->min(), rhs_ptr->max());
+
+        // We'd like to use the integer overloads of our various operators to
+        // calculate the domains in the case of integral predecessors. But unfortunately
+        // that would lead to incorrect bounds in many cases. So instead we call out an
+        // enumerated list of exceptions here.
+
+        if constexpr (std::same_as<BinaryOp, op::divide>) {
+            // If we're doing division by a node that can be represented in the
+            // long long range, then we use that overload instead
+
+            // Get the smallest/largest value that can be cast from `double` to `long long`.
+            using LL = std::numeric_limits<long long>;
+            constexpr double min = static_cast<double>(LL::lowest());
+            constexpr double max = static_cast<double>(LL::max() / 2 + 1) * 2;
+
+            // check whether we're safely integral - that is that we can cast the
+            // min/max to `long long`.
+            if (rhs_ptr->integral() and min <= rhs_ptr->min() and rhs_ptr->max() <= max) {
+                auto rhs_enclosure = interval<long long>(rhs_ptr->min(), rhs_ptr->max());
+                return op(lhs_enclosure, rhs_enclosure);
+            }
         }
 
-        std::variant<interval<double>, interval<long long>> rhs_enclosure;
-        if (rhs_ptr->integral()) {
-            rhs_enclosure = interval<long long>(rhs_ptr->min(), rhs_ptr->max());
-        } else {
-            rhs_enclosure = interval<double>(rhs_ptr->min(), rhs_ptr->max());
+        if (not(lhs_enclosure <= op.template domain<double>()[0] and
+                rhs_enclosure <= op.template domain<double>()[1])) {
+            throw std::invalid_argument(
+                "Predecessor has output range that is not contained with the domain of one "
+                "of the operator's operands"
+            );
         }
 
-        return std::visit(
-            [&op](const auto& lhs, const auto& rhs) -> interval<double> { return op(lhs, rhs); },
-            lhs_enclosure,
-            rhs_enclosure
-        );
+        return op(lhs_enclosure, rhs_enclosure);
     }
 
-    static bool calculate_integral_(BinaryOp& op, const Array* lhs_ptr, const Array* rhs_ptr) {
+    static bool calculate_integral_(
+        const BinaryOp& op,
+        const Array* lhs_ptr,
+        const Array* rhs_ptr
+    ) {
+        // For now, we query binary_expression_op whether it's integral because it always returns a
+        // double on invocation
+        if constexpr (std::same_as<BinaryOp, op::binary_expression_op>) return op.integral();
+
+        // Otherwise we assume that the integer and double overloads of the operator
+        // correspond closely enough that we can use the integer overloads to
+        // determine the integrality of the output.
+        // For very large integral double (exceeding the range of long long)
+        // this assumption doesn't hold, but neither does the notion of integrality.
         if (lhs_ptr->integral() and rhs_ptr->integral()) {
-            return std::integral<decltype(op(int{}, int{}))>;
+            return std::integral<decltype(op((long long){}, (long long){}))>;
         } else if (lhs_ptr->integral()) {
-            return std::integral<decltype(op(int{}, double{}))>;
+            return std::integral<decltype(op((long long){}, double{}))>;
         } else if (rhs_ptr->integral()) {
-            return std::integral<decltype(op(double{}, int{}))>;
+            return std::integral<decltype(op(double{}, (long long){}))>;
         } else {
             return std::integral<decltype(op(double{}, double{}))>;
         }
@@ -205,8 +248,6 @@ class BinaryOpNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, BinaryOpNo
 
     void replace_predecessor_(ssize_t previous_index, Node* node_ptr) override;
 
-    [[no_unique_address]] BinaryOp op;
-
     // There are redundant, because we could dynamic_cast each time from
     // predecessors(), but this is more performant
     std::array<Array*, 2> operands_;
@@ -225,6 +266,9 @@ extern template class BinaryOpNode<op::add>;
 
 using AndNode = BinaryOpNode<op::logical_and>;
 extern template class BinaryOpNode<op::logical_and>;
+
+using BinaryExpressionOpNode = BinaryOpNode<op::binary_expression_op>;
+extern template class BinaryOpNode<op::binary_expression_op>;
 
 using DivideNode = BinaryOpNode<op::divide>;
 extern template class BinaryOpNode<op::divide>;

@@ -19,11 +19,8 @@
 #include <vector>
 
 #include "dwave-optimization/array.hpp"
+#include "dwave-optimization/expression.hpp"
 #include "dwave-optimization/graph.hpp"
-#include "dwave-optimization/nodes/binaryop.hpp"
-#include "dwave-optimization/nodes/constants.hpp"
-#include "dwave-optimization/nodes/unaryop.hpp"
-#include "dwave-optimization/type_list.hpp"
 
 namespace dwave::optimization {
 
@@ -40,25 +37,6 @@ class AccumulateZipNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, Accum
  public:
     // Initial value can either be a double or another node
     using array_or_double = std::variant<ArrayNode*, double>;
-
-    /// The node types that are allowed to be used in the expression.
-    using supported_node_types = type_list<
-        AddNode,
-        AndNode,
-        ConstantNode,
-        DivideNode,
-        EqualNode,
-        InputNode,
-        LessEqualNode,
-        MaximumNode,
-        MinimumNode,
-        ModulusNode,
-        MultiplyNode,
-        NegativeNode,
-        OrNode,
-        SubtractNode,
-        XorNode
-    >;
 
     AccumulateZipNode(
         std::shared_ptr<Graph> expression_ptr,

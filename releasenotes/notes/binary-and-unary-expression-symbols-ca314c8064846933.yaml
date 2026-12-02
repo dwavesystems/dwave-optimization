@@ -1,0 +1,14 @@
+---
+features:
+  - |
+    Add ``BinaryExpressionOp`` and ``UnaryExpressionOp`` symbols. These symbols
+    take an arbitrary operation (as an ``Expression``) and perform that
+    operation element-wise on their predecessor(s) result in an output of the
+    same shape. Also, add the ``unary_expression_op`` and
+    ``binary_expression_op`` C++ operators, and the corresponding
+    ``BinaryExpressionOpNode`` and ``UnaryExpressionOpNode`` nodes.
+  - |
+    Add an ``expression.hpp`` C++ header that contains a ``type_list`` of all
+    the node types supported by these expressions (now used by the
+    ``AccumulateZip``, ``BinaryExpressionOp`` and ``UnaryExpressionOp``
+    symbols), and other common utilities.

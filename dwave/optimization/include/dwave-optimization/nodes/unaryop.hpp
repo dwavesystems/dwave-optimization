@@ -39,13 +39,23 @@ class UnaryOpNode : public ArrayOutputMixin<ArrayNode> {
         ArrayOutputMixin(node_ptr->shape()),
         op(std::move(op)),
         array_ptr_(node_ptr),
-        domain_(calculate_domain_(node_ptr)),
-        integral_(calculate_integral_(node_ptr)),
+        domain_(calculate_domain_(this->op, node_ptr)),
+        integral_(calculate_integral_(this->op, node_ptr)),
         sizeinfo_(array_ptr_->sizeinfo()) {
+        if constexpr (std::same_as<UnaryOp, op::unary_expression_op>) {
+            // Check that the integrality of the predecessor and the expression match
+            if (this->op.domain_integrality()[0] and not array_ptr_->integral()) {
+                throw std::invalid_argument(
+                    "Predecessor must be integral if the expression input is integral"
+                );
+            }
+        }
+
         add_predecessor_(node_ptr);
     }
 
-    explicit UnaryOpNode(ArrayNode* node_ptr) : UnaryOpNode({}, node_ptr) {}
+    explicit UnaryOpNode(ArrayNode* node_ptr) requires(std::default_initializable<UnaryOp>)
+        : UnaryOpNode({}, node_ptr) {}
 
     /// @copydoc Array::buff()
     double const* buff(const State& state) const override {
@@ -195,6 +205,8 @@ class UnaryOpNode : public ArrayOutputMixin<ArrayNode> {
     /// @copydoc Array::sizeinfo()
     SizeInfo sizeinfo() const override { return this->sizeinfo_; }
 
+    [[no_unique_address]] UnaryOp op;
+
  private:
     // It would be more convenient to use ArrayStateData from _state.hpp
     // but we don't currently have that in a public header.
@@ -222,40 +234,56 @@ class UnaryOpNode : public ArrayOutputMixin<ArrayNode> {
     };
 
     // Calculate the min/max of the op applied to array_ptr
-    static interval<double> calculate_domain_(const Array* array_ptr) {
+    static interval<double> calculate_domain_(const UnaryOp& op, const Array* array_ptr) {
         interval<double> array_domain = interval<double>(array_ptr->min(), array_ptr->max());
 
+        // We'd like to use the integer overloads of our various operators to
+        // calculate the domains in the case of integral predecessors. But unfortunately
+        // that would lead to incorrect bounds in many cases. So instead we call out an
+        // enumerated list of exceptions here.
+
         if constexpr (std::same_as<UnaryOp, op::sqrt>) {
-            if (not(array_domain <= UnaryOp::template domain<double>[0])) {
+            if (not(array_domain <= op.template domain<double>()[0])) {
                 throw std::invalid_argument("SquareRoot's predecessors must be non-negative");
             }
         }
         if constexpr (std::same_as<UnaryOp, op::log>) {
-            if (not(array_domain <= UnaryOp::template domain<double>[0])) {
+            if (not(array_domain <= op.template domain<double>()[0])) {
                 throw std::invalid_argument("Log's predecessors must be non-negative");
             }
         }
 
+        if (not(array_domain <= op.template domain<double>()[0])) {
+            throw std::invalid_argument(
+                "Predecessor has output range that is not contained with the domain of the "
+                "operator"
+            );
+        }
+
         // All the other ufuncs should have unbounded domains but as a sanity check...
-        assert(array_domain <= UnaryOp::template domain<double>[0]);
+        assert(array_domain <= op.template domain<double>()[0]);
 
         // The range of our UnaryOp, i.e. the output min/max of our UnaryOpNode
-        return UnaryOp{}(array_domain);
+        return op(array_domain);
     }
 
     // Determine whether the op applied to array_ptr will always result in an
     // integral output.
-    static bool calculate_integral_(const Array* array_ptr) {
+    static bool calculate_integral_(const UnaryOp& op, const Array* array_ptr) {
         // rint() actually always returns a floating point. But it is an integral
         // floating point. This is a place where having proper dtypes would be
         // very very nice.
         if constexpr (std::same_as<UnaryOp, op::rint>) return true;
 
+        // For now, we query unary_expression_op whether it's integral because it always returns a
+        // double on invocation
+        if constexpr (std::same_as<UnaryOp, op::unary_expression_op>) return op.integral();
+
         // Otherwise, we ask our op what an integer input would result in.
         if (array_ptr->integral()) {
-            return std::integral<decltype(UnaryOp{}(int()))>;
+            return std::integral<decltype(op((long long){}))>;
         } else {
-            return std::integral<decltype(UnaryOp{}(double()))>;
+            return std::integral<decltype(op(double{}))>;
         }
     }
 
@@ -264,8 +292,6 @@ class UnaryOpNode : public ArrayOutputMixin<ArrayNode> {
         array_ptr_ = dynamic_cast<ArrayNode*>(node_ptr);
         assert(array_ptr_ != nullptr);
     }
-
-    [[no_unique_address]] UnaryOp op;
 
     // This is redundant, because we could dynamic_cast each time from
     // predecessors(), but this is more performant
@@ -315,5 +341,8 @@ extern template class UnaryOpNode<op::square>;
 
 using TanhNode = UnaryOpNode<op::tanh>;
 extern template class UnaryOpNode<op::tanh>;
+
+using UnaryExpressionOpNode = UnaryOpNode<op::unary_expression_op>;
+extern template class UnaryOpNode<op::unary_expression_op>;
 
 }  // namespace dwave::optimization

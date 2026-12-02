@@ -695,6 +695,28 @@ TEST_CASE("BinaryOpNode - MultiplyNode") {
 
         CHECK_THAT(z_ptr->shape(state), RangeEquals({1}));
     }
+
+    GIVEN("x with large domains") {
+        // Get a max-domain integer. In the future we might lock InputNode down
+        // more, but for now it's an easy way to get something "out of bounds".
+        auto* x_ptr = graph.emplace_node<InputNode>(
+            std::vector<ssize_t>{},
+            std::numeric_limits<double>::lowest(),
+            std::numeric_limits<double>::max(),
+            true
+        );
+        REQUIRE(x_ptr->integral());  // otherwise the test doesn't make sense
+        REQUIRE(x_ptr->min() <= std::numeric_limits<double>::lowest());
+        REQUIRE(x_ptr->max() >= std::numeric_limits<double>::max());
+
+        auto* a_ptr = graph.emplace_node<AddNode>(x_ptr, x_ptr);
+
+        CHECK(a_ptr->integral());
+
+        // We don't end up being limited to the integer range for integral types
+        CHECK(a_ptr->min() <= std::numeric_limits<double>::lowest());
+        CHECK(a_ptr->max() >= std::numeric_limits<double>::max());
+    }
 }
 
 TEST_CASE("BinaryOpNode - DivideNode") {
@@ -883,6 +905,48 @@ TEST_CASE("BinaryOpNode - DivideNode") {
         CHECK(y_ptr->max() == 1);   // 1 / 1
         CHECK(y_ptr->min() == -1);  // 1 / -1
     }
+
+    GIVEN("a denominator with large domains") {
+        auto* x_ptr = graph.emplace_node<ConstantNode>(1);
+
+        // Get a max-domain integer. In the future we might lock InputNode down
+        // more, but for now it's an easy way to get something "out of bounds".
+        auto* y_ptr = graph.emplace_node<InputNode>(
+            std::vector<ssize_t>{},
+            std::numeric_limits<double>::lowest(),
+            std::numeric_limits<double>::max(),
+            true
+        );
+        REQUIRE(y_ptr->integral());  // otherwise the test doesn't make sense
+        REQUIRE(y_ptr->min() <= std::numeric_limits<double>::lowest());
+        REQUIRE(y_ptr->max() >= std::numeric_limits<double>::max());
+
+        auto* a_ptr = graph.emplace_node<DivideNode>(x_ptr, y_ptr);
+
+        CHECK(not a_ptr->integral());  // out of range so not integral for divide
+        CHECK(a_ptr->min() <= std::numeric_limits<double>::lowest());
+        CHECK(a_ptr->max() >= std::numeric_limits<double>::max());
+    }
+
+    GIVEN("a denominator with large integer domain") {
+        auto* x_ptr = graph.emplace_node<ConstantNode>(1);
+
+        // Get a max-domain integer. In the future we might lock InputNode down
+        // more, but for now it's an easy way to get something "out of bounds".
+        auto* y_ptr = graph.emplace_node<InputNode>(
+            std::vector<ssize_t>{},
+            0,
+            2000000000000,  // very large integer value
+            true
+        );
+        REQUIRE(y_ptr->integral());  // otherwise the test doesn't make sense
+
+        auto* a_ptr = graph.emplace_node<DivideNode>(x_ptr, y_ptr);
+
+        CHECK(not a_ptr->integral());
+        CHECK(a_ptr->min() == 0);
+        CHECK(a_ptr->max() == 1);  // used integer logic
+    }
 }
 
 TEST_CASE("BinaryOpNode - SubtractNode") {
@@ -992,6 +1056,137 @@ TEST_CASE("BinaryOpNode - SubtractNode") {
             graph.emplace_node<SubtractNode>(y_ptr, x_ptr),
             "arrays must have the same shape or one must be a scalar"
         );
+    }
+}
+
+TEST_CASE("BinaryOpNode - BinaryExpressionOpNode") {
+    auto graph = Graph();
+
+    GIVEN("A expression computing -3 * (x + y), an integer node, and the BinaryExpressionOpNode") {
+        auto expression = Graph();
+        expression.set_objective(expression.emplace_node<MultiplyNode>(
+            expression.emplace_node<AddNode>(
+                expression.emplace_node<InputNode>(), expression.emplace_node<InputNode>()
+            ),
+            expression.emplace_node<ConstantNode>(-3)
+        ));
+        expression.topological_sort();
+        REQUIRE(not expression.objective()->integral());
+
+        auto* i_ptr = graph.emplace_node<IntegerNode>(std::vector<ssize_t>{});
+        auto* c_ptr = graph.emplace_node<AddNode>(i_ptr, graph.emplace_node<ConstantNode>(0.4));
+        auto* d_ptr = graph.emplace_node<AddNode>(i_ptr, graph.emplace_node<ConstantNode>(0.6));
+
+        auto* binexp_ptr = graph.emplace_node<BinaryExpressionOpNode>(
+            op::binary_expression_op{std::move(expression)}, c_ptr, d_ptr
+        );
+
+        auto state = graph.empty_state();
+        i_ptr->initialize_state(state, {1});
+        graph.initialize_state(state);
+
+        THEN("The output of the BinaryExpressionOpNode is correct") {
+            CHECK_THAT(binexp_ptr->view(state), RangeEquals({-9.0}));
+        }
+    }
+
+    GIVEN("A expression computing -3 * (x + y), an integer node, and the BinaryExpressionOpNode") {
+        auto expression = Graph();
+        auto* inp0_ptr = expression.emplace_node<InputNode>(std::vector<ssize_t>{}, 0, 2, false);
+        auto* inp1_ptr = expression.emplace_node<InputNode>(std::vector<ssize_t>{}, -5, -1, false);
+
+        expression.set_objective(expression.emplace_node<MultiplyNode>(
+            expression.emplace_node<AddNode>(inp0_ptr, inp1_ptr),
+            expression.emplace_node<ConstantNode>(-3)
+        ));
+        expression.topological_sort();
+        REQUIRE(not expression.objective()->integral());
+        REQUIRE(expression.objective()->min() == -3);
+        REQUIRE(expression.objective()->max() == 15);
+
+        auto* i_ptr = graph.emplace_node<IntegerNode>(std::vector<ssize_t>{}, 0, 2);
+        auto* c_ptr = graph.emplace_node<AddNode>(i_ptr, graph.emplace_node<ConstantNode>(-4.5));
+
+        auto* binexp_ptr = graph.emplace_node<BinaryExpressionOpNode>(
+            op::binary_expression_op{std::move(expression)}, i_ptr, c_ptr
+        );
+
+        auto state = graph.empty_state();
+        i_ptr->initialize_state(state, {1});
+        graph.initialize_state(state);
+
+        THEN("The output of the BinaryExpressionOpNode is correct") {
+            CHECK_THAT(binexp_ptr->view(state), RangeEquals({7.5}));
+        }
+    }
+
+    GIVEN(
+        "A expression computing -3 * (x + y) over integers, an integer node, and the "
+        "BinaryExpressionOpNode"
+    ) {
+        auto expression = Graph();
+        expression.set_objective(expression.emplace_node<MultiplyNode>(
+            expression.emplace_node<AddNode>(
+                expression.emplace_node<InputNode>(
+                    std::vector<ssize_t>{}, std::nullopt, std::nullopt, true
+                ),
+                expression.emplace_node<InputNode>(
+                    std::vector<ssize_t>{}, std::nullopt, std::nullopt, true
+                )
+            ),
+            expression.emplace_node<ConstantNode>(-3)
+        ));
+        expression.topological_sort();
+
+        REQUIRE(expression.objective()->integral());
+
+        auto* i_ptr = graph.emplace_node<IntegerNode>(std::vector<ssize_t>{});
+        auto* j_ptr = graph.emplace_node<IntegerNode>(std::vector<ssize_t>{});
+
+        auto exp_op1 = op::binary_expression_op{std::move(expression)};
+        auto exp_op2 = exp_op1;
+
+        auto* binexp_ptr =
+            graph.emplace_node<BinaryExpressionOpNode>(std::move(exp_op1), i_ptr, j_ptr);
+
+        THEN("The BinaryExpressionOpNode is integral") { CHECK(binexp_ptr->integral()); }
+
+        AND_GIVEN("A non-integral predecessor node") {
+            auto* a_ptr = graph.emplace_node<AddNode>(i_ptr, graph.emplace_node<ConstantNode>(1.3));
+            CHECK_THROWS(BinaryExpressionOpNode(std::move(exp_op2), a_ptr, j_ptr));
+        }
+    }
+
+    GIVEN("Two different expressions") {
+        auto exp0 = Graph();
+        exp0.emplace_node<InputNode>();
+        exp0.set_objective(exp0.emplace_node<InputNode>());
+        exp0.topological_sort();
+
+        auto exp1 = Graph();
+        exp1.emplace_node<InputNode>();
+        exp1.set_objective(exp1.emplace_node<InputNode>(std::vector<ssize_t>{}, -5, 5, false));
+        exp1.topological_sort();
+
+        auto* i_ptr = graph.emplace_node<IntegerNode>(std::vector<ssize_t>{}, -5, 5);
+        auto* j_ptr = graph.emplace_node<IntegerNode>(std::vector<ssize_t>{}, -5, 5);
+
+        THEN("BinaryExpressionNodes created from them show as unequal to each") {
+            auto* binexp0_ptr = graph.emplace_node<BinaryExpressionOpNode>(
+                op::binary_expression_op{std::move(exp0)}, i_ptr, j_ptr
+            );
+            auto op1 = op::binary_expression_op{std::move(exp1)};
+            auto op1_copy = op::binary_expression_op(op1);
+            auto* binexp1_ptr =
+                graph.emplace_node<BinaryExpressionOpNode>(std::move(op1), i_ptr, j_ptr);
+            auto* binexp1_copy_ptr =
+                graph.emplace_node<BinaryExpressionOpNode>(std::move(op1_copy), i_ptr, j_ptr);
+
+            CHECK(binexp0_ptr->equal_to(*binexp0_ptr));
+            CHECK(binexp1_ptr->equal_to(*binexp1_ptr));
+            CHECK(not binexp0_ptr->equal_to(*binexp1_ptr));
+            CHECK(binexp1_ptr->equal_to(*binexp1_copy_ptr));
+        }
     }
 }
 
