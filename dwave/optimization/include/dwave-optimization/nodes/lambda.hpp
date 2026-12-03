@@ -127,4 +127,87 @@ class AccumulateZipNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, Accum
     const SizeInfo sizeinfo_;
 };
 
+class NaryExpressionOpNode
+    : public ArrayOutputMixin<EqualityMixin<ArrayNode, NaryExpressionOpNode>> {
+ public:
+    NaryExpressionOpNode(
+        std::shared_ptr<Graph> expression_ptr,
+        const std::vector<ArrayNode*>& operands
+    );
+
+    NaryExpressionOpNode(Graph&& expression, const std::vector<ArrayNode*>& operands) :
+        NaryExpressionOpNode(std::make_shared<Graph>(std::move(expression)), operands) {}
+    NaryExpressionOpNode(
+        Graph&& expression,
+        const std::vector<ArrayNode*>& operands,
+        double initial
+    ) :
+        NaryExpressionOpNode(std::move(expression), operands) {}
+    NaryExpressionOpNode(
+        Graph&& expression,
+        const std::vector<ArrayNode*>& operands,
+        ArrayNode* initial
+    ) :
+        NaryExpressionOpNode(std::move(expression), operands) {}
+
+    /// @copydoc Array::buff()
+    double const* buff(const State& state) const override;
+
+    /// Do a "dry run" of the constructor and raise any errors that constructor would
+    /// raise.
+    static void check(const Graph& expression, std::span<const ArrayNode* const> operands);
+
+    /// @copydoc Node::commit()
+    void commit(State& state) const override;
+
+    /// @copydoc Array::diff()
+    std::span<const Update> diff(const State& state) const override;
+
+    /// @copydoc Node::equal_to()
+    bool equal_to(const NaryExpressionOpNode& rhs) const override;
+
+    /// Access the underlying shared_ptr holding the Graph.
+    /// Modifying the Graph leads to undefined behavior.
+    std::shared_ptr<Graph>& expression_ptr() { return expression_ptr_; }
+
+    /// @copydoc Node::initialize_state()
+    void initialize_state(State& state) const override;
+
+    /// @copydoc Array::integral()
+    bool integral() const override;
+
+    /// @copydoc Array::max()
+    double max() const override;
+
+    /// @copydoc Array::min()
+    double min() const override;
+
+    /// @copydoc Node::propagate()
+    void propagate(State& state) const override;
+
+    /// @copydoc Node::revert()
+    void revert(State& state) const override;
+
+    using ArrayOutputMixin::shape;
+
+    std::span<const ssize_t> shape(const State& state) const override;
+
+    using ArrayOutputMixin::size;
+
+    ssize_t size(const State& state) const override;
+    ssize_t size_diff(const State& state) const override;
+    SizeInfo sizeinfo() const override;
+
+ protected:
+    void replace_predecessor_(ssize_t index, Node* node_ptr) override;
+
+ private:
+    double evaluate_expression(State& register_) const;
+
+    std::shared_ptr<Graph> expression_ptr_;
+    std::vector<ArrayNode*> operands_;
+
+    const SizeInfo sizeinfo_;
+};
+
 }  // namespace dwave::optimization

@@ -12,6 +12,24 @@
 #    See the License for the specific language governing permissions and
 #    limitations under the License.
 
+from collections.abc import Sequence
+
+from dwave.optimization.expression import Expression
 from dwave.optimization.model import ArraySymbol as _ArraySymbol
 
-class AccumulateZip(_ArraySymbol): ...
+class AccumulateZip(_ArraySymbol):
+    def __init__(
+        self,
+        expression: Expression,
+        operands: Sequence[_ArraySymbol],
+        initial: float | _ArraySymbol,
+    ): ...
+
+class BinaryExpressionOp(_ArraySymbol):
+    def __init__(self, expression: Expression, lhs: _ArraySymbol, rhs: _ArraySymbol): ...
+
+class NaryExpressionOp(_ArraySymbol):
+    def __init__(self, expression: Expression, operands: Sequence[_ArraySymbol]): ...
+
+class UnaryExpressionOp(_ArraySymbol):
+    def __init__(self, expression: Expression, operand: _ArraySymbol): ...

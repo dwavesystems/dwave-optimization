@@ -560,4 +560,219 @@ TEST_CASE("AccumulateZipNode") {
     }
 }
 
+TEST_CASE("NaryExpressionOpNode") {
+    auto graph = Graph();
+
+    GIVEN("10 integers and a 10-ary expression") {
+        auto expr = Graph();
+        auto inputs =
+            std::views::iota(0, 10) |
+            std::views::transform([&expr](int) { return expr.emplace_node<InputNode>(); }) |
+            std::ranges::to<std::vector>();
+        AddNode* sum = expr.emplace_node<AddNode>(inputs[0], inputs[1]);
+        std::ranges::for_each(inputs.begin() + 2, inputs.end(), [&expr, &sum](auto input) {
+            sum = expr.emplace_node<AddNode>(sum, input);
+        });
+        expr.set_objective(sum);
+        expr.topological_sort();
+
+        auto decs = std::views::iota(0, 10) | std::views::transform([&graph](int) {
+                        return graph.emplace_node<IntegerNode>(std::vector<ssize_t>{2, 3});
+                    }) |
+                    std::ranges::to<std::vector>();
+
+        std::vector<ArrayNode*> arrs =
+            decs | std::views::transform([](auto* dec) { return static_cast<ArrayNode*>(dec); }) |
+            std::ranges::to<std::vector>();
+
+        NaryExpressionOpNode* out = graph.emplace_node<NaryExpressionOpNode>(std::move(expr), arrs);
+
+        graph.emplace_node<ArrayValidationNode>(out);
+
+        CHECK_THAT(out->shape(), RangeEquals({2, 3}));
+
+        AND_GIVEN("A state on the model") {
+            auto state = graph.empty_state();
+
+            for (auto* i : decs) {
+                i->initialize_state(state, std::views::iota(0, 6) | std::ranges::to<std::vector>());
+            };
+
+            graph.initialize_state(state);
+
+            THEN("The state is correct after initialization") {
+                CHECK_THAT(
+                    out->view(state), RangeEquals({0 * 10, 1 * 10, 2 * 10, 3 * 10, 4 * 10, 5 * 10})
+                );
+            }
+
+            AND_WHEN("We mutate the state a propagate") {
+                decs[3]->set_value(state, 3, 4);
+                graph.propagate(state);
+                THEN("The state is still correct") {
+                    CHECK_THAT(
+                        out->view(state),
+                        RangeEquals({0 * 10, 1 * 10, 2 * 10, 4 + 3 * 9, 4 * 10, 5 * 10})
+                    );
+                }
+
+                AND_WHEN("We commit") {
+                    graph.commit(state);
+                    THEN("The state is still correct") {
+                        CHECK_THAT(
+                            out->view(state),
+                            RangeEquals({0 * 10, 1 * 10, 2 * 10, 4 + 3 * 9, 4 * 10, 5 * 10})
+                        );
+                    }
+                }
+
+                AND_WHEN("We revert") {
+                    graph.revert(state);
+                    THEN("The state is still correct") {
+                        CHECK_THAT(
+                            out->view(state),
+                            RangeEquals({0 * 10, 1 * 10, 2 * 10, 3 * 10, 4 * 10, 5 * 10})
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    GIVEN("A set node and a ternary expression") {
+        auto set_ptr = graph.emplace_node<SetNode>(10);
+
+        auto expression = Graph();
+        std::vector<InputNode*> inputs = {
+            expression.emplace_node<InputNode>(InputNode::unbounded_scalar()),
+            expression.emplace_node<InputNode>(InputNode::unbounded_scalar()),
+            expression.emplace_node<InputNode>(InputNode::unbounded_scalar()),
+        };
+        expression.set_objective(expression.emplace_node<AddNode>(
+            inputs[0], expression.emplace_node<MultiplyNode>(inputs[1], inputs[2])
+        ));
+        expression.topological_sort();
+
+        THEN("We create and initialize a NaryExpressionOpNode") {
+            auto naryop_ptr = graph.emplace_node<NaryExpressionOpNode>(
+                std::move(expression), std::vector<ArrayNode*>{set_ptr, set_ptr, set_ptr}
+            );
+            graph.emplace_node<ArrayValidationNode>(naryop_ptr);
+
+            auto state = graph.initialize_state();
+
+            AND_WHEN("We modify the set variable and propagate") {
+                set_ptr->assign(state, {1, 3, 8});
+                graph.propose(state, {set_ptr});
+
+                THEN("The NaryExpressionOpNode has the correct size and state") {
+                    REQUIRE(naryop_ptr->size(state) == 3);
+                    CHECK_THAT(naryop_ptr->view(state), RangeEquals({2, 12, 72}));
+                }
+
+                AND_WHEN("We modify the set variable, propagate and revert") {
+                    set_ptr->assign(state, {3, 6});
+
+                    graph.propagate(state);
+
+                    CHECK_THAT(naryop_ptr->view(state), RangeEquals({12, 42}));
+
+                    set_ptr->revert(state);
+                    naryop_ptr->revert(state);
+
+                    THEN("The NaryExpressionOpNode has the correct size and state") {
+                        REQUIRE(naryop_ptr->size(state) == 3);
+                        CHECK_THAT(naryop_ptr->view(state), RangeEquals({2, 12, 72}));
+                    }
+                }
+            }
+        }
+    }
+
+    SECTION("equality") {
+        auto* i0_ptr = graph.emplace_node<ConstantNode>(std::vector<double>{0, 1, 2, 2});
+        auto* i1_ptr = graph.emplace_node<ConstantNode>(std::vector<double>{0, 1, 2, 2});
+
+        auto* j0_ptr = graph.emplace_node<ConstantNode>(std::vector<double>{1, 2, 4, 3});
+        auto* j1_ptr = graph.emplace_node<ConstantNode>(std::vector<double>{1, 2, 4, 3});
+
+        // x0 * x1 + x2
+        auto make_expression = []() -> std::shared_ptr<Graph> {
+            auto expression = Graph();
+
+            std::vector<InputNode*> inputs = {
+                expression.emplace_node<InputNode>(InputNode::unbounded_scalar()),
+                expression.emplace_node<InputNode>(InputNode::unbounded_scalar()),
+            };
+            auto output_ptr = expression.emplace_node<AddNode>(inputs[0], inputs[1]);
+            expression.set_objective(output_ptr);
+            expression.topological_sort();
+
+            return std::make_shared<Graph>(std::move(expression));
+        };
+
+        auto expr0_ptr = make_expression();
+        auto expr1_ptr = make_expression();
+
+        Node* a_ptr = graph.emplace_node<NaryExpressionOpNode>(
+            expr0_ptr, std::vector<ArrayNode*>{i0_ptr, j0_ptr}
+        );
+        Node* b_ptr = graph.emplace_node<NaryExpressionOpNode>(
+            expr0_ptr, std::vector<ArrayNode*>{i0_ptr, j0_ptr}
+        );
+        Node* c_ptr = graph.emplace_node<NaryExpressionOpNode>(
+            expr1_ptr, std::vector<ArrayNode*>{i0_ptr, j0_ptr}
+        );
+        Node* d_ptr = graph.emplace_node<NaryExpressionOpNode>(
+            expr0_ptr, std::vector<ArrayNode*>{i1_ptr, j0_ptr}
+        );
+        Node* e_ptr = graph.emplace_node<NaryExpressionOpNode>(
+            expr0_ptr, std::vector<ArrayNode*>{i0_ptr, j1_ptr}
+        );
+
+        CHECK(a_ptr->equal_to(*a_ptr));
+        CHECK(a_ptr->equal_to(*b_ptr));
+        CHECK(not a_ptr->equal_to(*i0_ptr));
+        CHECK(not a_ptr->equal_to(*c_ptr));
+        CHECK(not a_ptr->equal_to(*d_ptr));
+        CHECK(not a_ptr->equal_to(*e_ptr));
+    }
+
+    SECTION("predecessor replacement") {
+        auto* i0_ptr = graph.emplace_node<ConstantNode>(std::vector<double>{0, 1, 2, 2});
+        auto* i1_ptr = graph.emplace_node<ConstantNode>(std::vector<double>{1, 2, 2, 0});
+
+        auto* j0_ptr = graph.emplace_node<ConstantNode>(std::vector<double>{1, 2, 4, 3});
+        auto* j1_ptr = graph.emplace_node<ConstantNode>(std::vector<double>{2, 4, 3, 1});
+
+        // x0 * x1 + x2
+        auto make_expression = []() -> std::shared_ptr<Graph> {
+            auto expression = Graph();
+
+            std::vector<InputNode*> inputs = {
+                expression.emplace_node<InputNode>(InputNode::unbounded_scalar()),
+                expression.emplace_node<InputNode>(InputNode::unbounded_scalar()),
+            };
+            auto output_ptr = expression.emplace_node<AddNode>(inputs[0], inputs[1]);
+            expression.set_objective(output_ptr);
+            expression.topological_sort();
+
+            return std::make_shared<Graph>(std::move(expression));
+        };
+
+        auto* acc_ptr = graph.emplace_node<NaryExpressionOpNode>(
+            make_expression(), std::vector<ArrayNode*>{i0_ptr, j0_ptr}
+        );
+
+        i1_ptr->take_successors(*i0_ptr);
+        j1_ptr->take_successors(*j0_ptr);
+
+        CHECK_THAT(acc_ptr->predecessors(), RangeEquals({i1_ptr, j1_ptr}));
+
+        auto state = graph.initialize_state();
+
+        CHECK_THAT(acc_ptr->view(state), RangeEquals({3, 6, 5, 1}));
+    }
+}
+
 }  // namespace dwave::optimization

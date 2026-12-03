@@ -13,7 +13,6 @@
 #    limitations under the License.
 
 from dwave.optimization.symbols._binaryop import (
-    BinaryExpressionOp,
     _BinaryOpNodeType,
     _BinaryOpSymbol,
 )
@@ -21,7 +20,6 @@ from dwave.optimization.symbols._binaryop import (
 __all__ = [
     "Add",
     "And",
-    "BinaryExpressionOp",
     "Divide",
     "Equal",
     "LessEqual",

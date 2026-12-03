@@ -15,11 +15,9 @@
 # This is the namespace we want the user to import symbols from. So let's
 # pull everything into here
 
-from dwave.optimization.symbols.accumulate_zip import AccumulateZip
 from dwave.optimization.symbols.binaryop import (
     Add,
     And,
-    BinaryExpressionOp,
     Divide,
     Equal,
     LessEqual,
@@ -42,6 +40,12 @@ from dwave.optimization.symbols.collections import (
 )
 from dwave.optimization.symbols.constants import Constant
 from dwave.optimization.symbols.creation import ARange
+from dwave.optimization.symbols.expression_op import (
+    AccumulateZip,
+    BinaryExpressionOp,
+    NaryExpressionOp,
+    UnaryExpressionOp,
+)
 from dwave.optimization.symbols.flow import (
     Extract,
     Where,
@@ -111,7 +115,6 @@ from dwave.optimization.symbols.unaryop import (
     Square,
     SquareRoot,
     Tanh,
-    UnaryExpressionOp,
 )
 
 __all__ = [
@@ -164,6 +167,7 @@ __all__ = [
     "Modulus",
     "Multiply",
     "NaryAdd",
+    "NaryExpressionOp",
     "NaryMaximum",
     "NaryMinimum",
     "NaryMultiply",
