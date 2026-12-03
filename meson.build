@@ -224,6 +224,13 @@ install_subdir(
     install_dir: py.get_install_dir(pure: false) / 'dwave',
 )
 
+if get_option('editable-shims')
+    py.install_sources(
+        'dwave/optimization/_build/_shims/cloud.py',
+        subdir: 'dwave/',
+    )
+endif
+
 # meson doesn't disable tests by default, so we let the user decide via the build-tests
 # option. If set to 'auto', then we build the tests for non-release builds.
 if get_option('build-tests').enabled() or (
