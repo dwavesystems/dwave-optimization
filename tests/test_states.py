@@ -22,10 +22,19 @@ import unittest
 import numpy as np
 
 import dwave.optimization
+import dwave.optimization.states
 from dwave.optimization import Model
 
 
 class TestStates(unittest.TestCase):
+    def test_abstract(self):
+        for name in dir(dwave.optimization.states.States):
+            attr = getattr(dwave.optimization.states.States, name, None)
+            self.assertFalse(
+                getattr(attr, "__isabstractmethod__", False),
+                f"Model.{name} is marked abstract and not overridden",
+            )
+
     def test_clear(self):
         model = Model()
         model.states.resize(100)

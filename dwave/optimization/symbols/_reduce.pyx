@@ -24,7 +24,7 @@ from libcpp.optional cimport optional
 from libcpp.span cimport span
 from libcpp.vector cimport vector
 
-from dwave.optimization._model cimport _Graph, _register, ArraySymbol
+from dwave.optimization.model cimport Model, _register, ArraySymbol
 from dwave.optimization.libcpp.graph cimport ArrayNode
 from dwave.optimization.libcpp.nodes.reduce cimport (
     AllNode,
@@ -69,7 +69,7 @@ class _ReduceSymbol(ArraySymbol):
         cls._default_initial = default_initial
 
     def __init__(self, ArraySymbol array, *, axis=None, initial=_NoValue):
-        cdef _Graph model = array.model
+        cdef Model model = array.model
 
         # Convert the kwargs into something that can be understood by C++
         # The correctness will be checked at the C++ level
@@ -137,7 +137,7 @@ class _ReduceSymbol(ArraySymbol):
         return initial.value() if initial.has_value() else None
 
     @classmethod
-    def _from_zipfile(cls, zf, directory, _Graph model, predecessors):
+    def _from_zipfile(cls, zf, directory, Model model, predecessors):
         kwargs = dict()
 
         # Test whether we have an initial value saved

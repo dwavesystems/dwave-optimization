@@ -12,6 +12,7 @@
 #    See the License for the specific language governing permissions and
 #    limitations under the License.
 
+import contextlib
 import functools
 import numbers
 import os
@@ -122,6 +123,34 @@ def _lock(method: typing.Callable[P, R]) -> typing.Callable[P, R]:
             return method(obj, *args, **kwargs)
 
     return _method
+
+
+@contextlib.contextmanager
+def _locked(model):
+    """Context manager that holds a locked model and unlocks it upon exiting.
+
+    Instantiated through the :meth:`~dwave.optimization.model.Model.lock`
+    method.
+
+    Examples:
+        This example creates a model, locks it, sets a state for a decision
+        variable, and prints a successor symbol.
+
+        >>> from dwave.optimization import Model
+        >>>
+        >>> model = Model()
+        >>> i = model.integer(lower_bound=-5, upper_bound=5)
+        >>> j = i**2
+        >>> with model.lock():
+        ...     model.states.resize(1)
+        ...     i.set_state(0, 2)
+        ...     print(j.state(0))
+        4.0
+    """
+    try:
+        yield
+    finally:
+        model.unlock()
 
 
 def _split_indices(

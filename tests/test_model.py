@@ -22,6 +22,7 @@ import unittest
 import numpy as np
 
 import dwave.optimization
+import dwave.optimization.symbols
 from dwave.optimization import Model
 
 
@@ -31,6 +32,13 @@ class TestArraySymbol(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, "ArraySymbols cannot be constructed directly"):
             ArraySymbol()
+
+        for name in dir(ArraySymbol):
+            attr = getattr(ArraySymbol, name, None)
+            self.assertFalse(
+                getattr(attr, "__isabstractmethod__", False),
+                f"ArraySymbol.{name} is marked abstract and not overridden",
+            )
 
     def test_bool(self):
         from dwave.optimization.model import ArraySymbol
@@ -191,6 +199,14 @@ class TestArraySymbol(unittest.TestCase):
 class TestModel(unittest.TestCase):
     def test(self):
         Model()
+
+    def test_abstract(self):
+        for name in dir(Model):
+            attr = getattr(Model, name, None)
+            self.assertFalse(
+                getattr(attr, "__isabstractmethod__", False),
+                f"Model.{name} is marked abstract and not overridden",
+            )
 
     def test_add_constraint(self):
         model = Model()
@@ -676,10 +692,17 @@ class TestModelSerialization(unittest.TestCase):
 
 class TestSymbol(unittest.TestCase):
     def test_abstract(self):
-        from dwave.optimization._model import Symbol
+        from dwave.optimization.model import Symbol
 
         with self.assertRaisesRegex(ValueError, "Symbols cannot be constructed directly"):
             Symbol()
+
+        for name in dir(Symbol):
+            attr = getattr(Symbol, name, None)
+            self.assertFalse(
+                getattr(attr, "__isabstractmethod__", False),
+                f"Symbol.{name} is marked abstract and not overridden",
+            )
 
     def test_id(self):
         model = Model()

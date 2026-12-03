@@ -16,7 +16,7 @@
 
 from cython.operator cimport typeid
 
-from dwave.optimization._model cimport _Graph, _register, ArraySymbol
+from dwave.optimization.model cimport Model, _register, ArraySymbol 
 from dwave.optimization.libcpp cimport dynamic_cast_ptr
 from dwave.optimization.libcpp.graph cimport ArrayNode
 from dwave.optimization.libcpp.nodes.unaryop cimport (
@@ -90,7 +90,7 @@ class _UnaryOpSymbol(ArraySymbol):
         cls._node_type = node_type
 
     def __init__(self, ArraySymbol x):
-        cdef _Graph model = x.model
+        cdef Model model = x.model
         cdef _UnaryOpNodeType node_type = self._node_type
 
         cdef ArrayNode* ptr
@@ -173,7 +173,7 @@ cdef class UnaryExpressionOp(ArraySymbol):
         # Get the underlying Graph representing our expression, and make sure it matches our
         # expectations.
         # Much of this is re-checked at the C++ level, but we can raise nicer errors here
-        cdef _Graph expr = expression._model
+        cdef Model expr = expression._model
         if expr is None:
             raise TypeError("expression has not been initialized")  # user bypassed __init__()
         for symbol in expr.iter_decisions():
@@ -186,7 +186,7 @@ cdef class UnaryExpressionOp(ArraySymbol):
             raise ValueError("expression must have exactly one input")
 
         # Convert the operand into something we can pass to C++
-        cdef _Graph model = operand.model
+        cdef Model model = operand.model
         cdef ArrayNode* cppoperand = (<ArraySymbol?>operand).array_ptr
 
         self.ptr = model._graph.emplace_node[UnaryExpressionOpNode](expr._owning_ptr, cppoperand)
@@ -204,9 +204,7 @@ cdef class UnaryExpressionOp(ArraySymbol):
         return sym
 
     @classmethod
-    def _from_zipfile(cls, zf, directory, _Graph model, predecessors):
-        from dwave.optimization import Model  # avoid circular import
-
+    def _from_zipfile(cls, zf, directory, Model model, predecessors):
         expression = Expression.__new__(Expression)  # bypass the __init__
         with zf.open(directory + "expression.nl", "r") as f:
             expression._model = Model.from_file(f)
@@ -232,7 +230,7 @@ cdef class UnaryExpressionOp(ArraySymbol):
         """
         # Create a model from the shared_ptr held by the node. We need to be careful
         # not to modify it! That leads to undefined behavior.
-        cdef _Graph expr = _Graph.from_shared_ptr(Model, self.ptr.op.expression_ptr)
+        cdef Model expr = Model.from_shared_ptr(Model, self.ptr.op.expression_ptr)
         assert expr._graph.topologically_sorted()
         assert expr._lock_count > 0  
         with zf.open(directory + "expression.nl", mode="w") as f:

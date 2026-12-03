@@ -17,8 +17,10 @@ import typing
 import numpy as _np
 
 from dwave.optimization.model import ArraySymbol as _ArraySymbol
+from dwave.optimization.model import Model as _Model
 
 class Constant(_ArraySymbol):
+    def __init__(self, model: _Model, array_like: _np.typing.ArrayLike): ...
     def __bool__(self) -> bool: ...
     def __index__(self) -> int: ...
 

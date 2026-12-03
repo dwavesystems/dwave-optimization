@@ -20,7 +20,7 @@ from cython.operator cimport typeid
 from libcpp.vector cimport vector
 
 from dwave.optimization.expression import Expression
-from dwave.optimization._model cimport _Graph, _register, ArraySymbol, Symbol, symbol_from_ptr
+from dwave.optimization.model cimport Model, _register, ArraySymbol, Symbol, symbol_from_ptr
 from dwave.optimization.model import Model
 from dwave.optimization.libcpp cimport dynamic_cast_ptr, get, holds_alternative
 from dwave.optimization.libcpp.graph cimport ArrayNode
@@ -114,7 +114,7 @@ cdef class AccumulateZip(ArraySymbol):
         # Get the underlying Graph representing our expression, and make sure it matches our
         # expectations.
         # Much of this is re-checked at the C++ level, but we can raise nicer errors here
-        cdef _Graph expr = expression._model
+        cdef Model expr = expression._model
         if expr is None:
             raise TypeError("expression has not been initialized")  # user bypassed __init__()
         for symbol in expr.iter_decisions():
@@ -130,7 +130,7 @@ cdef class AccumulateZip(ArraySymbol):
 
         # Convert the operands into something we can pass to C++, and check that they all share a
         # model while we're at it
-        cdef _Graph model = operands[0].model
+        cdef Model model = operands[0].model
         cdef vector[ArrayNode*] cppoperands
         for symbol in operands:
             if symbol.model != model:
@@ -168,7 +168,7 @@ cdef class AccumulateZip(ArraySymbol):
         return sym
 
     @classmethod
-    def _from_zipfile(cls, zf, directory, _Graph model, predecessors):
+    def _from_zipfile(cls, zf, directory, Model model, predecessors):
         from dwave.optimization import Model  # avoid circular import
 
         expression = Expression.__new__(Expression)  # bypass the __init__
@@ -213,7 +213,7 @@ cdef class AccumulateZip(ArraySymbol):
         """
         # Create a model from the shared_ptr held by the node. We need to be careful
         # not to modify it! That leads to undefined behavior.
-        cdef _Graph expr = _Graph.from_shared_ptr(Model, self.ptr.expression_ptr())
+        cdef Model expr = Model.from_shared_ptr(Model, self.ptr.expression_ptr())
         assert expr._graph.topologically_sorted()
         assert expr._lock_count > 0  
         with zf.open(directory + "expression.nl", mode="w") as f:

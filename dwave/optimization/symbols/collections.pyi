@@ -14,7 +14,7 @@
 
 import numpy as _np
 
-from dwave.optimization._model import ArraySymbol, Symbol
+from dwave.optimization.model import ArraySymbol, Symbol
 
 class DisjointBitSet(ArraySymbol): ...
 

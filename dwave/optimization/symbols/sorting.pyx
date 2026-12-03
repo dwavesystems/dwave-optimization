@@ -16,7 +16,7 @@
 
 from cython.operator cimport typeid
 
-from dwave.optimization._model cimport _Graph, _register, ArraySymbol
+from dwave.optimization.model cimport Model, _register, ArraySymbol
 from dwave.optimization.libcpp.nodes.sorting cimport ArgSortNode
 
 
@@ -30,7 +30,7 @@ cdef class ArgSort(ArraySymbol):
     .. versionadded:: 0.6.4
     """
     def __init__(self, ArraySymbol arr):
-        cdef _Graph model = arr.model
+        cdef Model model = arr.model
 
         cdef ArgSortNode* ptr = model._graph.emplace_node[ArgSortNode](arr.array_ptr)
         self.initialize_arraynode(model, ptr)

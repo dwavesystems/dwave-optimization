@@ -16,7 +16,7 @@
 
 from cython.operator cimport typeid
 
-from dwave.optimization._model cimport _Graph, _register, ArraySymbol
+from dwave.optimization.model cimport Model, _register, ArraySymbol
 from dwave.optimization.libcpp.nodes.softmax cimport SoftMaxNode
 
 
@@ -34,7 +34,7 @@ cdef class SoftMax(ArraySymbol):
     .. versionadded:: 0.6.5
     """
     def __init__(self, ArraySymbol arr):
-        cdef _Graph model = arr.model
+        cdef Model model = arr.model
 
         cdef SoftMaxNode* ptr = model._graph.emplace_node[SoftMaxNode](arr.array_ptr)
         self.initialize_arraynode(model, ptr)

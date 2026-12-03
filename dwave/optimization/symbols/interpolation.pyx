@@ -21,7 +21,7 @@ import numpy as np
 from cython.operator cimport typeid
 from libcpp.vector cimport vector
 
-from dwave.optimization._model cimport _Graph, _register, ArraySymbol, Symbol
+from dwave.optimization.model cimport Model, _register, ArraySymbol, Symbol
 from dwave.optimization.libcpp cimport dynamic_cast_ptr
 from dwave.optimization.libcpp.nodes.interpolation cimport BSplineNode
 
@@ -38,7 +38,7 @@ cdef class BSpline(ArraySymbol):
         if not isinstance(k, int):
             raise TypeError("expected an int for k")
 
-        cdef _Graph model = x.model
+        cdef Model model = x.model
 
         val_k = <Py_ssize_t> k
 
@@ -64,7 +64,7 @@ cdef class BSpline(ArraySymbol):
         return sym
 
     @classmethod
-    def _from_zipfile(cls, zf, directory, _Graph model, predecessors):
+    def _from_zipfile(cls, zf, directory, Model model, predecessors):
         """Construct a BSpline from a zipfile."""
         if len(predecessors) != 1:
             raise ValueError("BSpline must have exactly one predecessor")

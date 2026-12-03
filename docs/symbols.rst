@@ -4,7 +4,7 @@
 Symbols
 =======
 
-.. currentmodule:: dwave.optimization._model
+.. currentmodule:: dwave.optimization.model
 
 Symbols are a model's decision variables, intermediate variables, constants,
 and mathematical operations.
@@ -25,8 +25,9 @@ All symbols inherit from the :class:`Symbol` class and therefore inherit its
 methods.
 
 .. autoclass:: Symbol
+    :inherited-members:
     :members:
-    :member-order: bysource
+    :member-order: alphabetical
 
 ArraySymbol
 ===========
@@ -35,9 +36,10 @@ Most mathematical symbols inherit from the :class:`ArraySymbol` class and
 therefore inherit its methods.
 
 .. autoclass:: ArraySymbol
+    :inherited-members: Symbol
     :members:
+    :member-order: alphabetical
     :show-inheritance:
-    :member-order: bysource
 
 .. _symbols_model_symbols:
 

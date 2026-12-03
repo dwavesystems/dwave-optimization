@@ -21,7 +21,7 @@ from cython.operator cimport typeid
 from libcpp.vector cimport vector
 
 
-from dwave.optimization._model cimport _Graph, _register, ArraySymbol, Symbol
+from dwave.optimization.model cimport Model, _register, ArraySymbol, Symbol
 from dwave.optimization.libcpp cimport dynamic_cast_ptr
 from dwave.optimization.libcpp.graph cimport ArrayNode
 from dwave.optimization.libcpp.nodes.set_routines cimport IsDisjointCoverNode, IsInNode
@@ -44,7 +44,7 @@ cdef class IsDisjointCover(ArraySymbol):
         if len(inputs) < 1:
             raise ValueError("need at least one array symbol to to form a disjoint cover")
 
-        cdef _Graph model = inputs[0].model
+        cdef Model model = inputs[0].model
         cdef vector[ArrayNode*] cppinputs
 
         for symbol in inputs:
@@ -66,7 +66,7 @@ cdef class IsDisjointCover(ArraySymbol):
         return sym
 
     @classmethod
-    def _from_zipfile(cls, zf, directory, _Graph model, predecessors):
+    def _from_zipfile(cls, zf, directory, Model model, predecessors):
         with zf.open(directory + "args.json", "r") as f:
             args = json.load(f)
         return cls(list(predecessors), args["primary_set_size"])
@@ -105,7 +105,7 @@ cdef class IsIn(ArraySymbol):
     .. versionadded:: 0.6.8
     """
     def __init__(self, ArraySymbol element, ArraySymbol test_elements):
-        cdef _Graph model = element.model
+        cdef Model model = element.model
 
         if element.model is not test_elements.model:
             raise ValueError("element and test_elements do not share the same underlying model")

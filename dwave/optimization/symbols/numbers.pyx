@@ -24,7 +24,7 @@ from libcpp.optional cimport nullopt, optional
 from libcpp.utility cimport move
 from libcpp.vector cimport vector
 
-from dwave.optimization._model cimport _Graph, _register, ArraySymbol, Symbol
+from dwave.optimization.model cimport Model, _register, ArraySymbol, Symbol
 from dwave.optimization._utilities cimport as_cppshape
 from dwave.optimization.libcpp cimport dynamic_cast_ptr
 from dwave.optimization.libcpp.nodes.numbers cimport (
@@ -134,7 +134,7 @@ cdef class BinaryVariable(ArraySymbol):
     """
     def __init__(
         self,
-        _Graph model,
+        Model model,
         shape=None,
         lower_bound=None,
         upper_bound=None,
@@ -194,7 +194,7 @@ cdef class BinaryVariable(ArraySymbol):
         return sym
 
     @classmethod
-    def _from_zipfile(cls, zf, directory, _Graph model, predecessors):
+    def _from_zipfile(cls, zf, directory, Model model, predecessors):
         if predecessors:
             raise ValueError(f"{cls.__name__} cannot have predecessors")
 
@@ -369,7 +369,7 @@ cdef class IntegerVariable(ArraySymbol):
     """
     def __init__(
         self,
-        _Graph model,
+        Model model,
         shape=None,
         lower_bound=None,
         upper_bound=None,
@@ -429,7 +429,7 @@ cdef class IntegerVariable(ArraySymbol):
         return sym
 
     @classmethod
-    def _from_zipfile(cls, zf, directory, _Graph model, predecessors):
+    def _from_zipfile(cls, zf, directory, Model model, predecessors):
         if predecessors:
             raise ValueError(f"{cls.__name__} cannot have predecessors")
 

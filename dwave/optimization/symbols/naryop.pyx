@@ -17,8 +17,7 @@
 from cython.operator cimport typeid
 from libcpp.vector cimport vector
 
-from dwave.optimization._model cimport _Graph, _register, ArraySymbol, Symbol
-from dwave.optimization._model import _as_array_symbol
+from dwave.optimization.model cimport Model, _register, ArraySymbol, Symbol
 from dwave.optimization.libcpp cimport dynamic_cast_ptr
 from dwave.optimization.libcpp.graph cimport ArrayNode
 from dwave.optimization.libcpp.nodes.naryop cimport (
@@ -27,6 +26,15 @@ from dwave.optimization.libcpp.nodes.naryop cimport (
     NaryMinimumNode,
     NaryMultiplyNode,
 )
+
+
+def _as_array_symbol(model, symbol):
+    if isinstance(symbol, ArraySymbol):
+        return symbol
+    try:
+        return model.constant(symbol)
+    except TypeError as err:
+        raise TypeError(f"{symbol!r} cannot be interpreted as an array symbol") from err
 
 
 cdef class NaryAdd(ArraySymbol):
@@ -42,7 +50,7 @@ cdef class NaryAdd(ArraySymbol):
         if len(inputs) == 0:
             raise TypeError("must have at least one predecessor node")
 
-        cdef _Graph model = inputs[0].model
+        cdef Model model = inputs[0].model
         cdef vector[ArrayNode*] cppinputs
 
         cdef ArraySymbol array
@@ -97,7 +105,7 @@ cdef class NaryMaximum(ArraySymbol):
         if len(inputs) == 0:
             raise TypeError("must have at least one predecessor node")
 
-        cdef _Graph model = inputs[0].model
+        cdef Model model = inputs[0].model
         cdef vector[ArrayNode*] cppinputs
 
         cdef ArraySymbol array
@@ -126,7 +134,7 @@ cdef class NaryMinimum(ArraySymbol):
         if len(inputs) == 0:
             raise TypeError("must have at least one predecessor node")
 
-        cdef _Graph model = inputs[0].model
+        cdef Model model = inputs[0].model
         cdef vector[ArrayNode*] cppinputs
 
         cdef ArraySymbol array
@@ -155,7 +163,7 @@ cdef class NaryMultiply(ArraySymbol):
         if len(inputs) == 0:
             raise TypeError("must have at least one predecessor node")
 
-        cdef _Graph model = inputs[0].model
+        cdef Model model = inputs[0].model
         cdef vector[ArrayNode*] cppinputs
 
         cdef ArraySymbol array
