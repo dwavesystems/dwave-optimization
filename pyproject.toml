@@ -94,7 +94,7 @@ dependencies-all-oldest = [  # Keep synced with project.optional-dependencies
     "dimod==0.12.23; python_version>='3.15' and python_version<'3.16'",
     "dimod; python_version>='3.16'",  # once 3.16 releases we'll lock this down
 
-    "networkx==3.2; python_version<'3,13'",  # oldest we support
+    "networkx==3.2; python_version<'3.13'",  # oldest we support
     "networkx==3.4; python_version>='3.13' and python_version<'3.14'",
     "networkx==3.6; python_version>='3.14' and python_version<'3.15'",
     "networkx==3.7; python_version>='3.15' and python_version<'3.16'",
@@ -128,6 +128,7 @@ format = [
     # pyproject.toml.
     "clang-format==23.1.5",  # latest as of November 2026
     "ruff==0.17.6",  # latest as of November 2026
+    "ty==1.1.0",   # latest as of December 2026
 ]
 pre-commit = [
     "pre-commit~=4.7.0",
@@ -233,3 +234,7 @@ pydocstyle.convention = "google"
 
 [tool.ruff.lint.extend-per-file-ignores]
 "tests/*.py" = ["D"]  # We don't doctest our tests/ directory
+
+[tool.ty.src]
+# We'll slowly build up the list until we have them all
+include = ["dwave/optimization/mathematical.py"]

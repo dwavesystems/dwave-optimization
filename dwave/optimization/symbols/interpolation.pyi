@@ -12,6 +12,15 @@
 #    See the License for the specific language governing permissions and
 #    limitations under the License.
 
+import numpy.typing
+
 from dwave.optimization.model import ArraySymbol as _ArraySymbol
 
-class BSpline(_ArraySymbol): ...
+class BSpline(_ArraySymbol):
+    def __init__(
+        self,
+        x: _ArraySymbol,
+        k: int,
+        t: numpy.typing.ArrayLike,
+        c: numpy.typing.ArrayLike,
+    ): ...

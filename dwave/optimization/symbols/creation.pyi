@@ -12,6 +12,9 @@
 #    See the License for the specific language governing permissions and
 #    limitations under the License.
 
-from dwave.optimization.model import ArraySymbol as _ArraySymbol
+from dwave.optimization.model import ArraySymbol
 
-class ARange(_ArraySymbol): ...
+class ARange(ArraySymbol):
+    def __init__(
+        self, start: ArraySymbol | int, stop: ArraySymbol | int, step: ArraySymbol | int
+    ): ...

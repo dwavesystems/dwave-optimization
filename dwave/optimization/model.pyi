@@ -81,8 +81,8 @@ class ArraySymbol(Symbol, _ArraySymbolMixin):
     def strides(self) -> tuple[int, ...]: ...
 
 def _broadcast_shapes(
-    lhs: collections.abc.Iterable[int],
-    rhs: collections.abc.Iterable[int],
+    lhs: tuple[int, ...],
+    rhs: tuple[int, ...],
 ) -> tuple[int, ...]: ...
 
 class States(_StatesMixin):

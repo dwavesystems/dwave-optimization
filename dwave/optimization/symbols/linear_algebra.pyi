@@ -14,8 +14,9 @@
 
 import typing
 
-from dwave.optimization.model import ArraySymbol as _ArraySymbol
+from dwave.optimization.model import ArraySymbol
 
-class MatrixMultiply(_ArraySymbol):
+class MatrixMultiply(ArraySymbol):
+    def __init__(self, x: ArraySymbol, y: ArraySymbol): ...
     @staticmethod
     def implementation() -> typing.Literal["blas", "fallback"]: ...

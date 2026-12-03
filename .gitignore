@@ -75,3 +75,6 @@ docs/reference/generated/
 subprojects/
 !subprojects/*.wrap
 !subprojects/README.rst
+
+# uv stuff
+uv.lock
