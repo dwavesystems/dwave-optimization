@@ -23,3 +23,11 @@ option(
     description: '''In some places we make use of compiler-specific functionality for performance.
     When set to true, we instead always make use of std-only fallbacks.''',
 )
+option(
+    'editable-shims',
+    type: 'boolean',
+    value: false,
+    description: '''Whether to install shims for other `dwave` namespace packages.
+    This should only be done for editable installs, where otherwise the `dwave` namespace
+    is not accessible.''',
+)

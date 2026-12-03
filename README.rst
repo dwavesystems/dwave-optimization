@@ -89,7 +89,8 @@ for more details.
     pip install --editable . \
         --no-build-isolation \
         --config-settings=editable-verbose=true \
-        --config-settings=setup-args="-Dblas=enabled"
+        --config-settings=setup-args="-Dblas=enabled" \
+        --config-settings=setup-args="-Deditable-shims=true"
 
 Testing
 =======

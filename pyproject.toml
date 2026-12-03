@@ -34,6 +34,7 @@ classifiers = [
 ]
 requires-python = ">=3.11"
 dependencies = [ # Keep synced with dependency-groups.dependencies-oldest
+    "dwave-cloud-client>=0.14.1,<0.15.0",
     "numpy>=2",
 ]
 
@@ -79,6 +80,10 @@ changelog = [
     "reno==4.1.0",
 ]
 dependencies-oldest = [ # Keep synced with project.dependencies
+    "dwave-cloud-client==0.14.1; python_version<'3.15'",
+    "dwave-cloud-client==0.14.9; python_version>='3.15' and python_version<'3.16'",
+    "dwave-cloud-client; python_version>='3.16'",  # once 3.16 releases we'll lock this down
+
     "numpy==2.0.0; python_version<'3.13'",  # oldest we support
     "numpy==2.1.0; python_version>='3.13' and python_version<'3.14'",
     "numpy==2.3.2; python_version>='3.14' and python_version<'3.15'",
