@@ -31,7 +31,6 @@ import zipfile
 
 import numpy as np
 
-import dwave.optimization.mathematical
 from dwave.optimization.utilities import (
     _file_object_arg,
     _lock,
@@ -1711,7 +1710,9 @@ class _ArraySymbolMixin(_SymbolMixin):
 
     @_TypeError_to_NotImplemented
     def __add__(self: ArraySymbol, rhs: ArraySymbolLike) -> symbols.Add:
-        return dwave.optimization.mathematical.add(self, rhs)
+        from dwave.optimization.mathematical import add  # avoid circular import
+
+        return add(self, rhs)
 
     @_TypeError_to_NotImplemented
     def __iadd__(self: ArraySymbol, rhs: ArraySymbolLike) -> symbols.NaryAdd:
@@ -1719,15 +1720,20 @@ class _ArraySymbolMixin(_SymbolMixin):
         # do it again, so we use NaryAdd
         # Like NumPy, we only support this if the rhs can be broadcast to our
         # shape.
-        rhs = dwave.optimization.mathematical.broadcast_to(
-            *dwave.optimization.mathematical.as_array_symbols(rhs, model=self.model),
+        from dwave.optimization.mathematical import as_array_symbols, broadcast_to
+        from dwave.optimization.symbols import NaryAdd
+
+        rhs = broadcast_to(
+            *as_array_symbols(rhs, model=self.model),
             self.shape(),
         )
-        return dwave.optimization.mathematical.NaryAdd(self, rhs)
+        return NaryAdd(self, rhs)
 
     @_TypeError_to_NotImplemented
     def __radd__(self: ArraySymbol, lhs: ArraySymbolLike) -> symbols.Add:
-        return dwave.optimization.mathematical.add(lhs, self)
+        from dwave.optimization.mathematical import add  # avoid circular import
+
+        return add(lhs, self)
 
     def __bool__(self) -> typing.NoReturn:
         # Follow NumPy as disallow conversion to boolean
@@ -1735,11 +1741,15 @@ class _ArraySymbolMixin(_SymbolMixin):
 
     @_TypeError_to_NotImplemented
     def __eq__(self: ArraySymbol, rhs: ArraySymbolLike) -> symbols.Equal:
-        return dwave.optimization.mathematical.equal(self, rhs)
+        from dwave.optimization.mathematical import equal  # avoid circular import
+
+        return equal(self, rhs)
 
     @_TypeError_to_NotImplemented
     def __ge__(self: ArraySymbol, rhs: ArraySymbolLike) -> symbols.LessEqual:
-        return dwave.optimization.mathematical.less_equal(rhs, self)
+        from dwave.optimization.mathematical import less_equal  # avoid circular import
+
+        return less_equal(rhs, self)
 
     def __getitem__(
         self: ArraySymbol,
@@ -1798,31 +1808,45 @@ class _ArraySymbolMixin(_SymbolMixin):
 
     @_TypeError_to_NotImplemented
     def __le__(self: ArraySymbol, rhs: ArraySymbolLike) -> symbols.LessEqual:
-        return dwave.optimization.mathematical.less_equal(self, rhs)
+        from dwave.optimization.mathematical import less_equal  # avoid circular import
+
+        return less_equal(self, rhs)
 
     @_TypeError_to_NotImplemented
     def __matmul__(self: ArraySymbol, rhs: ArraySymbolLike) -> symbols.MatrixMultiply:
-        return dwave.optimization.mathematical.matmul(self, rhs)
+        from dwave.optimization.mathematical import matmul  # avoid circular import
+
+        return matmul(self, rhs)
 
     @_TypeError_to_NotImplemented
     def __rmatmul__(self: ArraySymbol, lhs: ArraySymbolLike) -> symbols.MatrixMultiply:
-        return dwave.optimization.mathematical.matmul(lhs, self)
+        from dwave.optimization.mathematical import matmul  # avoid circular import
+
+        return matmul(lhs, self)
 
     @_TypeError_to_NotImplemented
     def __mod__(self: ArraySymbol, rhs: ArraySymbolLike) -> symbols.Modulus:
-        return dwave.optimization.mathematical.mod(self, rhs)
+        from dwave.optimization.mathematical import mod  # avoid circular import
+
+        return mod(self, rhs)
 
     @_TypeError_to_NotImplemented
     def __rmod__(self: ArraySymbol, lhs: ArraySymbolLike) -> symbols.Modulus:
-        return dwave.optimization.mathematical.mod(lhs, self)
+        from dwave.optimization.mathematical import mod  # avoid circular import
+
+        return mod(lhs, self)
 
     @_TypeError_to_NotImplemented
     def __mul__(self: ArraySymbol, rhs: ArraySymbolLike) -> symbols.Multiply:
-        return dwave.optimization.mathematical.multiply(self, rhs)
+        from dwave.optimization.mathematical import multiply  # avoid circular import
+
+        return multiply(self, rhs)
 
     @_TypeError_to_NotImplemented
     def __rmul__(self: ArraySymbol, lhs: ArraySymbolLike) -> symbols.Multiply:
-        return dwave.optimization.mathematical.multiply(lhs, self)
+        from dwave.optimization.mathematical import multiply  # avoid circular import
+
+        return multiply(lhs, self)
 
     @_TypeError_to_NotImplemented
     def __imul__(self: ArraySymbol, rhs: ArraySymbolLike) -> symbols.NaryMultiply:
@@ -1830,10 +1854,11 @@ class _ArraySymbolMixin(_SymbolMixin):
         # do it again, so we use NaryMultiply
         # Like NumPy, we only support this if the rhs can be broadcast to our
         # shape.
-        from dwave.optimization.symbols import NaryMultiply  # avoid circular import
+        from dwave.optimization.mathematical import as_array_symbols, broadcast_to
+        from dwave.optimization.symbols import NaryMultiply
 
-        rhs = dwave.optimization.mathematical.broadcast_to(
-            *dwave.optimization.mathematical.as_array_symbols(rhs, model=self.model),
+        rhs = broadcast_to(
+            *as_array_symbols(rhs, model=self.model),
             self.shape(),
         )
         return NaryMultiply(self, rhs)
@@ -1865,23 +1890,33 @@ class _ArraySymbolMixin(_SymbolMixin):
 
             return Square(self)
         else:
-            return dwave.optimization.mathematical.multiply(*([self] * exponent))
+            from dwave.optimization.mathematical import multiply
+
+            return multiply(*([self] * exponent))
 
     @_TypeError_to_NotImplemented
     def __sub__(self, rhs: ArraySymbolLike) -> symbols.Subtract:
-        return dwave.optimization.mathematical.subtract(self, rhs)
+        from dwave.optimization.mathematical import subtract  # avoid circular import
+
+        return subtract(self, rhs)
 
     @_TypeError_to_NotImplemented
     def __rsub__(self, lhs: ArraySymbolLike) -> symbols.Subtract:
-        return dwave.optimization.mathematical.subtract(lhs, self)
+        from dwave.optimization.mathematical import subtract  # avoid circular import
+
+        return subtract(lhs, self)
 
     @_TypeError_to_NotImplemented
     def __truediv__(self, rhs: ArraySymbolLike) -> symbols.Divide:
-        return dwave.optimization.mathematical.divide(self, rhs)
+        from dwave.optimization.mathematical import divide  # avoid circular import
+
+        return divide(self, rhs)
 
     @_TypeError_to_NotImplemented
     def __rtruediv__(self, lhs: ArraySymbolLike) -> symbols.Divide:
-        return dwave.optimization.mathematical.divide(lhs, self)
+        from dwave.optimization.mathematical import divide  # avoid circular import
+
+        return divide(lhs, self)
 
     def all(
         self,
