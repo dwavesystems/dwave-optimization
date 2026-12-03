@@ -12,7 +12,7 @@
 #    See the License for the specific language governing permissions and
 #    limitations under the License.
 
-from dwave.optimization.model import ArraySymbol as _ArraySymbol
+from dwave.optimization.model import ArraySymbol
 
 class _UnaryOpNodeType:
     Absolute: int
@@ -29,6 +29,6 @@ class _UnaryOpNodeType:
     SquareRoot: int
     Tanh: int
 
-class _UnaryOpSymbol(_ArraySymbol):
+class _UnaryOpSymbol(ArraySymbol):
     def __init_subclass__(cls, /, node_type: int): ...
-    def __init__(self, x: _ArraySymbol): ...
+    def __init__(self, x: ArraySymbol): ...

@@ -14,12 +14,12 @@
 
 import numpy.typing
 
-from dwave.optimization.model import ArraySymbol as _ArraySymbol
+from dwave.optimization.model import ArraySymbol
 
-class BSpline(_ArraySymbol):
+class BSpline(ArraySymbol):
     def __init__(
         self,
-        x: _ArraySymbol,
+        x: ArraySymbol,
         k: int,
         t: numpy.typing.ArrayLike,
         c: numpy.typing.ArrayLike,

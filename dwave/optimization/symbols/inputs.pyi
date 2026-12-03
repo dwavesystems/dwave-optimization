@@ -12,12 +12,12 @@
 #    See the License for the specific language governing permissions and
 #    limitations under the License.
 
-import numpy as _np
+import numpy.typing
 
-from dwave.optimization.model import ArraySymbol as _ArraySymbol
+from dwave.optimization.model import ArraySymbol
 
-class Input(_ArraySymbol):
+class Input(ArraySymbol):
     def integral(self) -> bool: ...
     def lower_bound(self) -> float: ...
-    def set_state(self, index: int, state: _np.typing.ArrayLike) -> None: ...
+    def set_state(self, index: int, state: numpy.typing.ArrayLike) -> None: ...
     def upper_bound(self) -> float: ...

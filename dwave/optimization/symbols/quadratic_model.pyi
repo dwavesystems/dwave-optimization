@@ -12,6 +12,6 @@
 #    See the License for the specific language governing permissions and
 #    limitations under the License.
 
-from dwave.optimization.model import ArraySymbol as _ArraySymbol
+from dwave.optimization.model import ArraySymbol
 
-class QuadraticModel(_ArraySymbol): ...
+class QuadraticModel(ArraySymbol): ...

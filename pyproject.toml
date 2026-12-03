@@ -237,4 +237,10 @@ pydocstyle.convention = "google"
 
 [tool.ty.src]
 # We'll slowly build up the list until we have them all
-include = ["dwave/optimization/mathematical.py"]
+include = [
+    "dwave/optimization/mathematical.py",
+    "**/*.pyi",
+]
+exclude = [
+    "dwave/optimization/symbols/constants.pyi",
+]

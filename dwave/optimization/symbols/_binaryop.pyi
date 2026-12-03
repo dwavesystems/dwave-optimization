@@ -12,7 +12,8 @@
 #    See the License for the specific language governing permissions and
 #    limitations under the License.
 
-from dwave.optimization.model import ArraySymbol as _ArraySymbol
+
+from dwave.optimization.model import ArraySymbol
 
 class _BinaryOpNodeType:
     Add: int
@@ -28,6 +29,6 @@ class _BinaryOpNodeType:
     Subtract: int
     Xor: int
 
-class _BinaryOpSymbol(_ArraySymbol):
+class _BinaryOpSymbol(ArraySymbol):
     def __init_subclass__(cls, /, node_type: int): ...
-    def __init__(self, lhs: _ArraySymbol, rhs: _ArraySymbol): ...
+    def __init__(self, lhs: ArraySymbol, rhs: ArraySymbol): ...

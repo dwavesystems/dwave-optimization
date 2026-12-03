@@ -12,10 +12,10 @@
 #    See the License for the specific language governing permissions and
 #    limitations under the License.
 
-from dwave.optimization.model import ArraySymbol as _ArraySymbol
+from dwave.optimization.model import ArraySymbol
 
-class Extract(_ArraySymbol):
-    def __init__(self, condition: _ArraySymbol, arr: _ArraySymbol): ...
+class Extract(ArraySymbol):
+    def __init__(self, condition: ArraySymbol, arr: ArraySymbol): ...
 
-class Where(_ArraySymbol):
-    def __init__(self, condition: _ArraySymbol, x: _ArraySymbol, y: _ArraySymbol): ...
+class Where(ArraySymbol):
+    def __init__(self, condition: ArraySymbol, x: ArraySymbol, y: ArraySymbol): ...
