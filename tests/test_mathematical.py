@@ -193,6 +193,21 @@ class TestHStack(unittest.TestCase):
                 dwave.optimization.hstack((a, b, c, d))
 
 
+class TestModule(unittest.TestCase):
+    def test__all__(self):
+        # make sure every name in __all__ actually exists
+        for name in dwave.optimization.mathematical.__all__:
+            getattr(dwave.optimization.mathematical, name)
+
+            # should also be in the top-level
+            getattr(dwave.optimization, name)
+
+        # ensure they were all pulled into the `dwave.optimization` namespace
+        self.assertTrue(
+            set(dwave.optimization.mathematical.__all__) <= set(dwave.optimization.__all__)
+        )
+
+
 class TestStack(unittest.TestCase):
     def test_scalars(self):
         model = Model()
