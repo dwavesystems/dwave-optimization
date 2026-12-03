@@ -35,6 +35,7 @@ classifiers = [
 requires-python = ">=3.11"
 dependencies = [
     # Keep synced with dependency-groups.dependencies-oldest and .pre-commit-config.yaml
+    "dwave-cloud-client>=0.14.1,<0.15.0",
     "numpy>=2",
 ]
 
@@ -80,6 +81,10 @@ changelog = [
     "reno==4.1.0",
 ]
 dependencies-oldest = [ # Keep synced with project.dependencies
+    "dwave-cloud-client==0.14.1; python_version<'3.15'",
+    "dwave-cloud-client==0.14.9; python_version>='3.15' and python_version<'3.16'",
+    "dwave-cloud-client; python_version>='3.16'",  # once 3.16 releases we'll lock this down
+
     "numpy==2.0.0; python_version<'3.13'",  # oldest we support
     "numpy==2.1.0; python_version>='3.13' and python_version<'3.14'",
     "numpy==2.3.2; python_version>='3.14' and python_version<'3.15'",
@@ -187,6 +192,14 @@ before-build = [
     "pip install .openblas/scipy_openblas*.whl",
     "pip install --group build",
 ]
+
+[[tool.cibuildwheel.overrides]]
+# dwave-cloud-client does not support free-threaded Python, so we bypass installing it for those
+# builds. The tests will pass either way.
+# We'd prefer to bypass it with a dependency specifier, but PEP 780 has not yet been accepted/implemented.
+select = "cp31?t-*"  # select free-threaded builds
+test-environment = { PIP_NO_DEPENDENCIES = 1 }
+before-test = "pip install numpy>=2"
 
 [tool.coverage.run]
 source = ["dwave/optimization"]
