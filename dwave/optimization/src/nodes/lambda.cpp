@@ -26,18 +26,23 @@
 namespace dwave::optimization {
 
 namespace {
-class AccumulateZipNodeData : public ArrayNodeStateData {
+class ExpressionOpNodeData : public ArrayNodeStateData {
  public:
-    explicit AccumulateZipNodeData(
+    explicit ExpressionOpNodeData(
+        const std::span<const ssize_t>& shape,
         std::vector<double>&& values,
         std::vector<Array::const_iterator>&& iterators,
         State&& state
     ) :
         ArrayNodeStateData(std::move(values)),
+        shape(shape.begin(), shape.end()),
         iterators(std::move(iterators)),
         register_(std::move(state)) {}
 
-    // used to avoid reallocating memory for predecessor iterators every propagation
+    // Used in the case of a dynamic shape
+    std::vector<ssize_t> shape;
+
+    // Used to avoid reallocating memory for predecessor iterators every propagation
     std::vector<Array::const_iterator> iterators;
 
     State register_;
@@ -66,7 +71,7 @@ AccumulateZipNode::AccumulateZipNode(
 }
 
 double const* AccumulateZipNode::buff(const State& state) const {
-    return data_ptr_<AccumulateZipNodeData>(state)->buff();
+    return data_ptr_<ExpressionOpNodeData>(state)->buff();
 }
 
 void AccumulateZipNode::check(
@@ -191,11 +196,12 @@ void AccumulateZipNode::check(
 }
 
 void AccumulateZipNode::commit(State& state) const {
-    data_ptr_<AccumulateZipNodeData>(state)->commit();
+    data_ptr_<ExpressionOpNodeData>(state)->commit();
 }
 
 std::span<const Update> AccumulateZipNode::diff(const State& state) const {
-    return data_ptr_<AccumulateZipNodeData>(state)->diff();
+    auto* data = data_ptr_<ExpressionOpNodeData>(state);
+    return data->diff();
 }
 
 double AccumulateZipNode::evaluate_expression(State& register_) const {
@@ -223,8 +229,8 @@ void AccumulateZipNode::initialize_state(State& state) const {
     assert(node_idx >= 0 && "must be topologically sorted");
     assert(state[node_idx] == nullptr && "already initialized state");
 
-    ssize_t start_size = this->size(state);
-    ssize_t num_args = operands_.size();
+    const ssize_t start_size = operands_[0]->size(state);
+    const ssize_t num_args = operands_.size();
     std::vector<double> values;
     State reg;
     reg = expression_ptr_->empty_state();
@@ -265,8 +271,8 @@ void AccumulateZipNode::initialize_state(State& state) const {
         values.push_back(val);
     }
 
-    state[node_idx] = std::make_unique<AccumulateZipNodeData>(
-        std::move(values), std::move(iterators), std::move(reg)
+    state[node_idx] = std::make_unique<ExpressionOpNodeData>(
+        operands_[0]->shape(state), std::move(values), std::move(iterators), std::move(reg)
     );
 }
 
@@ -291,9 +297,9 @@ std::span<const InputNode* const> AccumulateZipNode::operand_inputs() const {
 }
 
 void AccumulateZipNode::propagate(State& state) const {
-    AccumulateZipNodeData* data = data_ptr_<AccumulateZipNodeData>(state);
-    ssize_t new_size = this->size(state);
-    ssize_t num_args = operands_.size();
+    ExpressionOpNodeData* data = data_ptr_<ExpressionOpNodeData>(state);
+    const ssize_t new_size = operands_[0]->size(state);
+    const ssize_t num_args = operands_.size();
 
     data->iterators.clear();
     for (const ArrayNode* array_ptr : operands_) {
@@ -326,6 +332,8 @@ void AccumulateZipNode::propagate(State& state) const {
 
     data->trim_to(new_size);
 
+    if (ndim()) data->shape[0] = operands_[0]->shape(state)[0];
+
     if (data->diff().size()) Node::propagate(state);
 }
 
@@ -357,19 +365,23 @@ void AccumulateZipNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
 }
 
 void AccumulateZipNode::revert(State& state) const {
-    data_ptr_<AccumulateZipNodeData>(state)->revert();
+    ExpressionOpNodeData* data = data_ptr_<ExpressionOpNodeData>(state);
+    if (ndim()) data->shape[0] = operands_[0]->shape(state)[0];
+    data->revert();
 }
 
 std::span<const ssize_t> AccumulateZipNode::shape(const State& state) const {
     return operands_[0]->shape(state);
 }
 
-ssize_t AccumulateZipNode::size(const State& state) const { return operands_[0]->size(state); }
+ssize_t AccumulateZipNode::size(const State& state) const {
+    return data_ptr_<ExpressionOpNodeData>(state)->size();
+}
 
 SizeInfo AccumulateZipNode::sizeinfo() const { return this->sizeinfo_; }
 
 ssize_t AccumulateZipNode::size_diff(const State& state) const {
-    return data_ptr_<AccumulateZipNodeData>(state)->size_diff();
+    return data_ptr_<ExpressionOpNodeData>(state)->size_diff();
 }
 
 NaryExpressionOpNode::NaryExpressionOpNode(
@@ -388,7 +400,7 @@ NaryExpressionOpNode::NaryExpressionOpNode(
 }
 
 double const* NaryExpressionOpNode::buff(const State& state) const {
-    return data_ptr_<AccumulateZipNodeData>(state)->buff();
+    return data_ptr_<ExpressionOpNodeData>(state)->buff();
 }
 
 void NaryExpressionOpNode::check(
@@ -453,11 +465,11 @@ void NaryExpressionOpNode::check(
 }
 
 void NaryExpressionOpNode::commit(State& state) const {
-    data_ptr_<AccumulateZipNodeData>(state)->commit();
+    data_ptr_<ExpressionOpNodeData>(state)->commit();
 }
 
 std::span<const Update> NaryExpressionOpNode::diff(const State& state) const {
-    return data_ptr_<AccumulateZipNodeData>(state)->diff();
+    return data_ptr_<ExpressionOpNodeData>(state)->diff();
 }
 
 double NaryExpressionOpNode::evaluate_expression(State& register_) const {
@@ -477,8 +489,8 @@ void NaryExpressionOpNode::initialize_state(State& state) const {
     assert(node_idx >= 0 && "must be topologically sorted");
     assert(state[node_idx] == nullptr && "already initialized state");
 
-    ssize_t start_size = this->size(state);
-    ssize_t num_args = operands_.size();
+    const ssize_t start_size = operands_[0]->size(state);
+    const ssize_t num_args = operands_.size();
     std::vector<double> values;
     State reg;
     reg = expression_ptr_->empty_state();
@@ -512,8 +524,8 @@ void NaryExpressionOpNode::initialize_state(State& state) const {
         values.push_back(evaluate_expression(reg));
     }
 
-    state[node_idx] = std::make_unique<AccumulateZipNodeData>(
-        std::move(values), std::move(iterators), std::move(reg)
+    state[node_idx] = std::make_unique<ExpressionOpNodeData>(
+        operands_[0]->shape(state), std::move(values), std::move(iterators), std::move(reg)
     );
 }
 
@@ -530,9 +542,9 @@ double NaryExpressionOpNode::max() const { return expression_ptr_->objective()->
 double NaryExpressionOpNode::min() const { return expression_ptr_->objective()->min(); }
 
 void NaryExpressionOpNode::propagate(State& state) const {
-    AccumulateZipNodeData* data = data_ptr_<AccumulateZipNodeData>(state);
-    ssize_t new_size = this->size(state);
-    ssize_t num_args = operands_.size();
+    ExpressionOpNodeData* data = data_ptr_<ExpressionOpNodeData>(state);
+    const ssize_t new_size = operands_[0]->size(state);
+    const ssize_t num_args = operands_.size();
 
     data->iterators.clear();
     for (const ArrayNode* array_ptr : operands_) {
@@ -559,6 +571,8 @@ void NaryExpressionOpNode::propagate(State& state) const {
 
     data->trim_to(new_size);
 
+    if (ndim()) data->shape[0] = operands_[0]->shape(state)[0];
+
     if (data->diff().size()) Node::propagate(state);
 }
 
@@ -571,19 +585,24 @@ void NaryExpressionOpNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
 }
 
 void NaryExpressionOpNode::revert(State& state) const {
-    data_ptr_<AccumulateZipNodeData>(state)->revert();
+    ExpressionOpNodeData* data = data_ptr_<ExpressionOpNodeData>(state);
+    if (ndim()) data->shape[0] = operands_[0]->shape(state)[0];
+    data->revert();
 }
 
 std::span<const ssize_t> NaryExpressionOpNode::shape(const State& state) const {
-    return operands_[0]->shape(state);
+    if (not dynamic()) return this->shape();
+    return data_ptr_<ExpressionOpNodeData>(state)->shape;
 }
 
-ssize_t NaryExpressionOpNode::size(const State& state) const { return operands_[0]->size(state); }
+ssize_t NaryExpressionOpNode::size(const State& state) const {
+    return data_ptr_<ExpressionOpNodeData>(state)->size();
+}
 
 SizeInfo NaryExpressionOpNode::sizeinfo() const { return this->sizeinfo_; }
 
 ssize_t NaryExpressionOpNode::size_diff(const State& state) const {
-    return data_ptr_<AccumulateZipNodeData>(state)->size_diff();
+    return data_ptr_<ExpressionOpNodeData>(state)->size_diff();
 }
 
 }  // namespace dwave::optimization
