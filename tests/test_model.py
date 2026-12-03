@@ -200,6 +200,14 @@ class TestModel(unittest.TestCase):
     def test(self):
         Model()
 
+    def test_abstract(self):
+        for name in dir(Model):
+            attr = getattr(Model, name, None)
+            self.assertFalse(
+                getattr(attr, "__isabstractmethod__", False),
+                f"Model.{name} is marked abstract and not overridden",
+            )
+
     def test_add_constraint(self):
         model = Model()
         x = model.binary(5)

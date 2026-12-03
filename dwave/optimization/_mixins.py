@@ -89,7 +89,7 @@ class _ConstantCache:
         # Note that we don't care about cryptographic guarantees BLAKE2b or the other
         # hashing algorithms that hashlib provides.
         h = hashlib.blake2b()
-        h.update(np.atleast_1d(array).tobytes())
+        h.update(np.atleast_1d(array).view(dtype=np.byte))
         h.update(b"|" + str(array.shape).encode())
         hash_val = h.digest()
 
