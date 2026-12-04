@@ -279,7 +279,7 @@ cdef class Model(_DynamicAttributes, _ModelMixin):
         """Iterate over all constraints in the model.
 
         Yields:
-            Symbols associated with the constraints.
+            :class:`~dwave.optimization.model.ArraySymbol`: One symbol for each constraint.
 
         Examples:
             This example adds a single constraint to a model and iterates over it.
@@ -304,7 +304,7 @@ cdef class Model(_DynamicAttributes, _ModelMixin):
         """Iterate over all decision variables in the model.
 
         Yields:
-            Decision variables; for example, an
+            :class:`~dwave.optimization.model.Symbol`: Decision variables; for example, an
             :class:`~dwave.optimization.symbols.IntegerVariable` symbol.
 
         Examples:
@@ -439,7 +439,8 @@ cdef class Model(_DynamicAttributes, _ModelMixin):
         transportation, or travel time.
 
         Args:
-            value: Value of the cost function to minimize.
+            value (:class:`~dwave.optimization.model.ArraySymbol`):
+                Value of the cost function to minimize.
 
         Examples:
             This example minimizes a simple polynomial, :math:`y = i^2 - 4i`,
@@ -453,7 +454,7 @@ cdef class Model(_DynamicAttributes, _ModelMixin):
             >>> model.minimize(y)
 
         See Also:
-            :meth:`.feasible`, :meth:`.objective`
+            :meth:`.feasible`, :attr:`.objective`
         """
         if value is None:
             raise ValueError("value cannot be None")
