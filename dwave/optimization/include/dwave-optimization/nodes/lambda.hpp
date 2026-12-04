@@ -113,12 +113,12 @@ class AccumulateZipNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, Accum
     void replace_predecessor_(ssize_t index, Node* node_ptr) override;
 
  private:
-    double evaluate_expression(State& register_) const;
+    double evaluate_expression_(State& register_) const;
 
-    double get_initial_value(const State& state) const;
+    double get_initial_value_(const State& state) const;
 
-    std::span<const InputNode* const> operand_inputs() const;
-    const InputNode* const accumulate_input() const;
+    std::span<const InputNode* const> operand_inputs_() const;
+    const InputNode* const accumulate_input_() const;
 
     std::shared_ptr<Graph> expression_ptr_;
     array_or_double initial_;
@@ -202,7 +202,7 @@ class NaryExpressionOpNode
     void replace_predecessor_(ssize_t index, Node* node_ptr) override;
 
  private:
-    double evaluate_expression(State& register_) const;
+    double evaluate_expression_(State& register_) const;
 
     std::shared_ptr<Graph> expression_ptr_;
     std::vector<ArrayNode*> operands_;

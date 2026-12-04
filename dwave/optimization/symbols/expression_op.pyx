@@ -1,6 +1,6 @@
 # cython: auto_pickle=False
 
-# Copyright 2025 D-Wave
+# Copyright 2026 D-Wave
 #
 #    Licensed under the Apache License, Version 2.0 (the "License");
 #    you may not use this file except in compliance with the License.
@@ -398,7 +398,7 @@ cdef class NaryExpressionOp(ArraySymbol):
     .. versionadded:: 0.8.1
     """
 
-    def __init__(self, expression: Expression, operands: collections.abc.Sequence[Symbol]):
+    def __init__(self, expression, operands):
         if not isinstance(expression, Expression):
             raise TypeError("expression must be of type Expression")
 

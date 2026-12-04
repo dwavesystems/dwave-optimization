@@ -1,4 +1,4 @@
-# Copyright 2025 D-Wave
+# Copyright 2026 D-Wave
 #
 #    Licensed under the Apache License, Version 2.0 (the "License");
 #    you may not use this file except in compliance with the License.
@@ -15,21 +15,21 @@
 from collections.abc import Sequence
 
 from dwave.optimization.expression import Expression
-from dwave.optimization.model import ArraySymbol as _ArraySymbol
+from dwave.optimization.model import ArraySymbol
 
-class AccumulateZip(_ArraySymbol):
+class AccumulateZip(ArraySymbol):
     def __init__(
         self,
         expression: Expression,
-        operands: Sequence[_ArraySymbol],
-        initial: float | _ArraySymbol,
+        operands: Sequence[ArraySymbol],
+        initial: float | ArraySymbol,
     ): ...
 
-class BinaryExpressionOp(_ArraySymbol):
-    def __init__(self, expression: Expression, lhs: _ArraySymbol, rhs: _ArraySymbol): ...
+class BinaryExpressionOp(ArraySymbol):
+    def __init__(self, expression: Expression, lhs: ArraySymbol, rhs: ArraySymbol): ...
 
-class NaryExpressionOp(_ArraySymbol):
-    def __init__(self, expression: Expression, operands: Sequence[_ArraySymbol]): ...
+class NaryExpressionOp(ArraySymbol):
+    def __init__(self, expression: Expression, operands: Sequence[ArraySymbol]): ...
 
-class UnaryExpressionOp(_ArraySymbol):
-    def __init__(self, expression: Expression, operand: _ArraySymbol): ...
+class UnaryExpressionOp(ArraySymbol):
+    def __init__(self, expression: Expression, operand: ArraySymbol): ...
