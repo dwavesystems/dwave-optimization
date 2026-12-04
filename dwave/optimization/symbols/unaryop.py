@@ -12,7 +12,7 @@
 #    See the License for the specific language governing permissions and
 #    limitations under the License.
 
-from dwave.optimization.symbols._unaryop import UnaryExpressionOp, _UnaryOpNodeType, _UnaryOpSymbol
+from dwave.optimization.symbols._unaryop import _UnaryOpNodeType, _UnaryOpSymbol
 
 __all__ = [
     "Absolute",
@@ -28,7 +28,6 @@ __all__ = [
     "Square",
     "SquareRoot",
     "Tanh",
-    "UnaryExpressionOp",
 ]
 
 

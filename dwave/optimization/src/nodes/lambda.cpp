@@ -26,18 +26,23 @@
 namespace dwave::optimization {
 
 namespace {
-class AccumulateZipNodeData : public ArrayNodeStateData {
+class ExpressionOpNodeData_ : public ArrayNodeStateData {
  public:
-    explicit AccumulateZipNodeData(
+    explicit ExpressionOpNodeData_(
+        const std::span<const ssize_t>& shape,
         std::vector<double>&& values,
         std::vector<Array::const_iterator>&& iterators,
         State&& state
     ) :
         ArrayNodeStateData(std::move(values)),
+        shape(shape.begin(), shape.end()),
         iterators(std::move(iterators)),
         register_(std::move(state)) {}
 
-    // used to avoid reallocating memory for predecessor iterators every propagation
+    // Used in the case of a dynamic shape
+    std::vector<ssize_t> shape;
+
+    // Used to avoid reallocating memory for predecessor iterators every propagation
     std::vector<Array::const_iterator> iterators;
 
     State register_;
@@ -66,7 +71,7 @@ AccumulateZipNode::AccumulateZipNode(
 }
 
 double const* AccumulateZipNode::buff(const State& state) const {
-    return data_ptr_<AccumulateZipNodeData>(state)->buff();
+    return data_ptr_<ExpressionOpNodeData_>(state)->buff();
 }
 
 void AccumulateZipNode::check(
@@ -191,14 +196,15 @@ void AccumulateZipNode::check(
 }
 
 void AccumulateZipNode::commit(State& state) const {
-    data_ptr_<AccumulateZipNodeData>(state)->commit();
+    data_ptr_<ExpressionOpNodeData_>(state)->commit();
 }
 
 std::span<const Update> AccumulateZipNode::diff(const State& state) const {
-    return data_ptr_<AccumulateZipNodeData>(state)->diff();
+    auto* data = data_ptr_<ExpressionOpNodeData_>(state);
+    return data->diff();
 }
 
-double AccumulateZipNode::evaluate_expression(State& register_) const {
+double AccumulateZipNode::evaluate_expression_(State& register_) const {
     // First propagate all the nodes
     for (const auto& node_ptr : expression_ptr_->nodes()) {
         node_ptr->propagate(register_);
@@ -210,7 +216,7 @@ double AccumulateZipNode::evaluate_expression(State& register_) const {
     return expression_ptr_->objective()->view(register_)[0];
 }
 
-double AccumulateZipNode::get_initial_value(const State& state) const {
+double AccumulateZipNode::get_initial_value_(const State& state) const {
     if (std::holds_alternative<double>(initial_)) {
         return std::get<double>(initial_);
     } else {
@@ -223,8 +229,8 @@ void AccumulateZipNode::initialize_state(State& state) const {
     assert(node_idx >= 0 && "must be topologically sorted");
     assert(state[node_idx] == nullptr && "already initialized state");
 
-    ssize_t start_size = this->size(state);
-    ssize_t num_args = operands_.size();
+    const ssize_t start_size = operands_[0]->size(state);
+    const ssize_t num_args = operands_.size();
     std::vector<double> values;
     State reg;
     reg = expression_ptr_->empty_state();
@@ -237,36 +243,35 @@ void AccumulateZipNode::initialize_state(State& state) const {
     // Initialize the inputs. This ensures that we can call `assign()` on the input
     // nodes in loop below (or in future propagations, if predecessors are dynamic
     // and start empty).
-    for (const auto inp : expression_ptr_->inputs()) {
+    for (const InputNode* inp : expression_ptr_->inputs()) {
         // This is just an initial value to set the state up, it will be immediately
         // overwritten. Choose a value close to zero instead of using min/max directly
         // in case they are unbounded (set to +/-inf).
-        double val = std::clamp(0.0, inp->min(), inp->max());
-        inp->initialize_state(reg, std::span(&val, 1));
+        inp->initialize_state(reg, {std::clamp(0.0, inp->min(), inp->max())});
     }
 
     // Finish the initialization after the input states have been set
     expression_ptr_->initialize_state(reg);
 
-    double val = get_initial_value(state);
+    double val = get_initial_value_(state);
 
     // Compute the expression for each subsequent index
     for (ssize_t index = 0; index < start_size; ++index) {
         // First input comes from the previous expression
-        val = std::clamp(val, accumulate_input()->min(), accumulate_input()->max());
-        accumulate_input()->assign(reg, std::span(&val, 1));
+        val = std::clamp(val, accumulate_input_()->min(), accumulate_input_()->max());
+        accumulate_input_()->assign(reg, {val});
 
         for (ssize_t arg_index = 0; arg_index < num_args; ++arg_index) {
             double input_val = *iterators[arg_index];
-            operand_inputs()[arg_index]->assign(reg, std::span<double>(&input_val, 1));
+            operand_inputs_()[arg_index]->assign(reg, std::span<double>(&input_val, 1));
             iterators[arg_index]++;
         }
-        val = evaluate_expression(reg);
+        val = evaluate_expression_(reg);
         values.push_back(val);
     }
 
-    state[node_idx] = std::make_unique<AccumulateZipNodeData>(
-        std::move(values), std::move(iterators), std::move(reg)
+    state[node_idx] = std::make_unique<ExpressionOpNodeData_>(
+        operands_[0]->shape(state), std::move(values), std::move(iterators), std::move(reg)
     );
 }
 
@@ -286,33 +291,33 @@ double AccumulateZipNode::max() const { return expression_ptr_->objective()->max
 
 double AccumulateZipNode::min() const { return expression_ptr_->objective()->min(); }
 
-std::span<const InputNode* const> AccumulateZipNode::operand_inputs() const {
+std::span<const InputNode* const> AccumulateZipNode::operand_inputs_() const {
     return expression_ptr_->inputs().subspan(1);
 }
 
 void AccumulateZipNode::propagate(State& state) const {
-    AccumulateZipNodeData* data = data_ptr_<AccumulateZipNodeData>(state);
-    ssize_t new_size = this->size(state);
-    ssize_t num_args = operands_.size();
+    ExpressionOpNodeData_* data = data_ptr_<ExpressionOpNodeData_>(state);
+    const ssize_t new_size = operands_[0]->size(state);
+    const ssize_t num_args = operands_.size();
 
     data->iterators.clear();
     for (const ArrayNode* array_ptr : operands_) {
         data->iterators.push_back(array_ptr->begin(state));
     }
 
-    double val = get_initial_value(state);
+    double val = get_initial_value_(state);
 
     for (ssize_t index = 0; index < new_size; ++index) {
         // First input comes from the previous expression
-        val = std::clamp(val, accumulate_input()->min(), accumulate_input()->max());
-        accumulate_input()->assign(data->register_, std::span(&val, 1));
+        val = std::clamp(val, accumulate_input_()->min(), accumulate_input_()->max());
+        accumulate_input_()->assign(data->register_, {val});
 
         for (ssize_t arg_index = 0; arg_index < num_args; ++arg_index) {
             double arg_val = *data->iterators[arg_index];
-            operand_inputs()[arg_index]->assign(data->register_, std::span(&arg_val, 1));
+            operand_inputs_()[arg_index]->assign(data->register_, std::span(&arg_val, 1));
             data->iterators[arg_index]++;
         }
-        val = evaluate_expression(data->register_);
+        val = evaluate_expression_(data->register_);
 
         if (index < data->size()) {
             data->set(index, val);
@@ -326,10 +331,12 @@ void AccumulateZipNode::propagate(State& state) const {
 
     data->trim_to(new_size);
 
+    if (ndim()) data->shape[0] = operands_[0]->shape(state)[0];
+
     if (data->diff().size()) Node::propagate(state);
 }
 
-const InputNode* const AccumulateZipNode::accumulate_input() const {
+const InputNode* const AccumulateZipNode::accumulate_input_() const {
     return expression_ptr_->inputs()[0];
 }
 
@@ -357,19 +364,243 @@ void AccumulateZipNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
 }
 
 void AccumulateZipNode::revert(State& state) const {
-    data_ptr_<AccumulateZipNodeData>(state)->revert();
+    ExpressionOpNodeData_* data = data_ptr_<ExpressionOpNodeData_>(state);
+    if (ndim()) data->shape[0] = operands_[0]->shape(state)[0];
+    data->revert();
 }
 
 std::span<const ssize_t> AccumulateZipNode::shape(const State& state) const {
     return operands_[0]->shape(state);
 }
 
-ssize_t AccumulateZipNode::size(const State& state) const { return operands_[0]->size(state); }
+ssize_t AccumulateZipNode::size(const State& state) const {
+    return data_ptr_<ExpressionOpNodeData_>(state)->size();
+}
 
 SizeInfo AccumulateZipNode::sizeinfo() const { return this->sizeinfo_; }
 
 ssize_t AccumulateZipNode::size_diff(const State& state) const {
-    return data_ptr_<AccumulateZipNodeData>(state)->size_diff();
+    return data_ptr_<ExpressionOpNodeData_>(state)->size_diff();
+}
+
+NaryExpressionOpNode::NaryExpressionOpNode(
+    std::shared_ptr<Graph> expression_ptr,
+    const std::vector<ArrayNode*>& operands
+) :
+    ArrayOutputMixin(operands.empty() ? std::span<ssize_t, 0>() : operands[0]->shape()),
+    expression_ptr_(std::move(expression_ptr)),
+    operands_(operands),
+    sizeinfo_(operands.empty() ? SizeInfo(0) : operands_[0]->sizeinfo()) {
+    check(*expression_ptr_, operands);
+
+    for (const auto& op : operands_) {
+        add_predecessor_(op);
+    }
+}
+
+double const* NaryExpressionOpNode::buff(const State& state) const {
+    return data_ptr_<ExpressionOpNodeData_>(state)->buff();
+}
+
+void NaryExpressionOpNode::check(
+    const Graph& expression,
+    std::span<const ArrayNode* const> operands
+) {
+    // First, let's check that the expression is valid
+    expression::validate_expression(expression);
+
+    // Now we need to check whether the expression is consistent with the operands
+    // and the operands are consistent with eachother
+    {
+        if (operands.empty()) {
+            throw std::invalid_argument("must have at least one operands");
+        }
+
+        if (static_cast<ssize_t>(operands.size()) != expression.num_inputs()) {
+            throw std::invalid_argument(
+                std::string("expression must have the same number of inputs as operands, ") +
+                "expression.num_inputs()=" + std::to_string(expression.num_inputs()) +
+                ", operands.size()=" + std::to_string(operands.size())
+            );
+        }
+
+        // For array_shape_equal we need Array*, not ArrayNode* so we do a copy.
+        // In the future we should consider another overload
+        std::vector<const Array*> array_operands;
+        for (const ArrayNode* op : operands) array_operands.emplace_back(op);
+        if (!array_shape_equal(array_operands)) {
+            throw std::invalid_argument("all operands must have the same shape");
+        }
+
+        // Make sure the min/max are consistent
+        for (ssize_t op_idx = 0, stop = operands.size(); op_idx < stop; ++op_idx) {
+            // make sure the values provided by the array don't exceed the values allowed by
+            // the expression
+            const auto outmin = operands[op_idx]->min();
+            const auto outmax = operands[op_idx]->max();
+            const auto inmin = expression.inputs()[op_idx]->min();
+            const auto inmax = expression.inputs()[op_idx]->max();
+
+            if (outmin < inmin) {
+                throw std::invalid_argument(
+                    std::string("the ") + std::to_string(op_idx) +
+                    "th operand has minimum smaller than the corresponding "
+                    "input in the expression"
+                );
+            } else if (outmax > inmax) {
+                throw std::invalid_argument(
+                    std::string("the ") + std::to_string(op_idx) +
+                    "th operand has maximum larger than the corresponding "
+                    "input in the expression"
+                );
+            } else if (expression.inputs()[op_idx]->integral() && !operands[op_idx]->integral()) {
+                throw std::invalid_argument(
+                    std::string("the ") + std::to_string(op_idx) +
+                    "th operand is not integral, but the corresponding input is integral"
+                );
+            }
+        }
+    }
+}
+
+void NaryExpressionOpNode::commit(State& state) const {
+    data_ptr_<ExpressionOpNodeData_>(state)->commit();
+}
+
+std::span<const Update> NaryExpressionOpNode::diff(const State& state) const {
+    return data_ptr_<ExpressionOpNodeData_>(state)->diff();
+}
+
+double NaryExpressionOpNode::evaluate_expression_(State& register_) const {
+    // First propagate all the nodes
+    for (const auto& node_ptr : expression_ptr_->nodes()) {
+        node_ptr->propagate(register_);
+    }
+    // Then commit to clear the diffs
+    for (const auto& node_ptr : expression_ptr_->nodes()) {
+        node_ptr->commit(register_);
+    }
+    return expression_ptr_->objective()->view(register_)[0];
+}
+
+void NaryExpressionOpNode::initialize_state(State& state) const {
+    int node_idx = topological_index();
+    assert(node_idx >= 0 && "must be topologically sorted");
+    assert(state[node_idx] == nullptr && "already initialized state");
+
+    const ssize_t start_size = operands_[0]->size(state);
+    const ssize_t num_args = operands_.size();
+    std::vector<double> values;
+    State reg;
+    reg = expression_ptr_->empty_state();
+
+    std::vector<Array::const_iterator> iterators;
+    for (const ArrayNode* array_ptr : operands_) {
+        iterators.push_back(array_ptr->begin(state));
+    }
+
+    // Initialize the inputs. This ensures that we can call `assign()` on the input
+    // nodes in loop below (or in future propagations, if predecessors are dynamic
+    // and start empty).
+    for (const InputNode* inp : expression_ptr_->inputs()) {
+        // This is just an initial value to set the state up, it will be immediately
+        // overwritten. Choose a value close to zero instead of using min/max directly
+        // in case they are unbounded (set to +/-inf).
+        inp->initialize_state(reg, {std::clamp(0.0, inp->min(), inp->max())});
+    }
+
+    // Finish the initialization after the input states have been set
+    expression_ptr_->initialize_state(reg);
+
+    // Compute the expression for each index
+    for (ssize_t index = 0; index < start_size; ++index) {
+        for (ssize_t arg_index = 0; arg_index < num_args; ++arg_index) {
+            double input_val = *iterators[arg_index];
+            expression_ptr_->inputs()[arg_index]->assign(reg, std::span<double>(&input_val, 1));
+            iterators[arg_index]++;
+        }
+        values.push_back(evaluate_expression_(reg));
+    }
+
+    state[node_idx] = std::make_unique<ExpressionOpNodeData_>(
+        operands_[0]->shape(state), std::move(values), std::move(iterators), std::move(reg)
+    );
+}
+
+bool NaryExpressionOpNode::equal_to(const NaryExpressionOpNode& rhs) const {
+    // note that we don't have a notion of Graph equality, so we instead
+    // just check whether we have the same underlying shared ptr
+    return (expression_ptr_ == rhs.expression_ptr_ and operands_ == rhs.operands_);
+}
+
+bool NaryExpressionOpNode::integral() const { return expression_ptr_->objective()->integral(); }
+
+double NaryExpressionOpNode::max() const { return expression_ptr_->objective()->max(); }
+
+double NaryExpressionOpNode::min() const { return expression_ptr_->objective()->min(); }
+
+void NaryExpressionOpNode::propagate(State& state) const {
+    ExpressionOpNodeData_* data = data_ptr_<ExpressionOpNodeData_>(state);
+    const ssize_t new_size = operands_[0]->size(state);
+    const ssize_t num_args = operands_.size();
+
+    data->iterators.clear();
+    for (const ArrayNode* array_ptr : operands_) {
+        data->iterators.push_back(array_ptr->begin(state));
+    }
+
+    for (ssize_t index = 0; index < new_size; ++index) {
+        for (ssize_t arg_index = 0; arg_index < num_args; ++arg_index) {
+            double arg_val = *data->iterators[arg_index];
+            expression_ptr_->inputs()[arg_index]->assign(data->register_, std::span(&arg_val, 1));
+            data->iterators[arg_index]++;
+        }
+        double val = evaluate_expression_(data->register_);
+
+        if (index < data->size()) {
+            data->set(index, val);
+        } else if (index == data->size()) {
+            data->emplace_back(val);
+        } else {
+            assert(false && "index is too large for current buffer");
+            std::unreachable();
+        }
+    }
+
+    data->trim_to(new_size);
+
+    if (ndim()) data->shape[0] = operands_[0]->shape(state)[0];
+
+    if (data->diff().size()) Node::propagate(state);
+}
+
+void NaryExpressionOpNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
+    Node::replace_predecessor_(index, node_ptr);
+
+    assert(0 <= index and static_cast<size_t>(index) < operands_.size());
+    operands_[index] = dynamic_cast<ArrayNode*>(node_ptr);
+    assert(operands_[index] != nullptr);
+}
+
+void NaryExpressionOpNode::revert(State& state) const {
+    ExpressionOpNodeData_* data = data_ptr_<ExpressionOpNodeData_>(state);
+    if (ndim()) data->shape[0] = operands_[0]->shape(state)[0];
+    data->revert();
+}
+
+std::span<const ssize_t> NaryExpressionOpNode::shape(const State& state) const {
+    if (not dynamic()) return this->shape();
+    return data_ptr_<ExpressionOpNodeData_>(state)->shape;
+}
+
+ssize_t NaryExpressionOpNode::size(const State& state) const {
+    return data_ptr_<ExpressionOpNodeData_>(state)->size();
+}
+
+SizeInfo NaryExpressionOpNode::sizeinfo() const { return this->sizeinfo_; }
+
+ssize_t NaryExpressionOpNode::size_diff(const State& state) const {
+    return data_ptr_<ExpressionOpNodeData_>(state)->size_diff();
 }
 
 }  // namespace dwave::optimization

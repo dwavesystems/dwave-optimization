@@ -23,3 +23,6 @@ cdef extern from "dwave-optimization/nodes/lambda.hpp" namespace "dwave::optimiz
         ctypedef variant["ArrayNode*", double] array_or_double
         shared_ptr[Graph] expression_ptr()
         const array_or_double& initial() const
+
+    cdef cppclass NaryExpressionOpNode(ArrayNode):
+        shared_ptr[Graph] expression_ptr()
