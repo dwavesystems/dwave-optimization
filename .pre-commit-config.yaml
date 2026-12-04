@@ -14,7 +14,14 @@ repos:
       - id: ty
         name: ty check
         language: python
-        entry: ty check
+        # We don't (yet) want to run `ty` on all of our files so we specify here
+        # a subset. We do it here rather than in `pyproject.toml` because we do
+        # still want `ty` to run in folks' local environments
+        entry: |
+          ty check --config='src = {
+            include = ["dwave/optimization/mathematical.py", "**/*.pyi"],
+            exclude = ["dwave/optimization/symbols/constants.pyi"]
+          }'
         additional_dependencies:
           - ty==1.1.0  # must match dependency-groups.format in pyproject.toml
           - numpy>=2  # must match project.dependencies in pyproject.toml

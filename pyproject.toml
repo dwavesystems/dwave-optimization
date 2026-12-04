@@ -236,12 +236,7 @@ pydocstyle.convention = "google"
 [tool.ruff.lint.extend-per-file-ignores]
 "tests/*.py" = ["D"]  # We don't doctest our tests/ directory
 
-[tool.ty.src]
-# We'll slowly build up the list until we have them all
-include = [
-    "dwave/optimization/mathematical.py",
-    "**/*.pyi",
-]
-exclude = [
-    "dwave/optimization/symbols/constants.pyi",
-]
+# We don't yet run the `ty` pre-commit hook on all files. But we specify them in
+# .pre-commit-config.yaml rather than here so that local runs of `ty` still
+# touch everything. In the future we'll want to move the configuration here.
+# [tool.ty.src]
