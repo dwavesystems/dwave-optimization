@@ -39,7 +39,7 @@ struct interval {
     /// Copy constructor.
     interval(const interval&) = default;
 
-    /// Create an one interval from another, allowing for safe type promotions
+    /// Create an one interval from another, allowing for safe type promotions.
     template <can_cast<T> U>
     constexpr interval(const interval<U>& other) noexcept :
         interval(other.infimum, other.supremum) {}
@@ -160,19 +160,19 @@ struct interval {
         return *this;
     }
 
-    /// Interection of two intervals.
+    /// Intersection of two intervals.
     friend constexpr interval operator&(interval lhs, const interval& rhs) {
         lhs &= rhs;
         return lhs;
     }
 
-    /// Union of two intervals
+    /// Union of two intervals.
     friend constexpr interval operator|(interval lhs, const interval& rhs) {
         lhs |= rhs;
         return lhs;
     }
 
-    /// The maximum expressible interval
+    /// The maximum expressible interval.
     static consteval interval all() {
         using limits = std::numeric_limits<T>;
         if constexpr (limits::has_infinity) {
