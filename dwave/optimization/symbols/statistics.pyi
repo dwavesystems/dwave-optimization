@@ -12,7 +12,10 @@
 #    See the License for the specific language governing permissions and
 #    limitations under the License.
 
-from dwave.optimization.model import ArraySymbol as _ArraySymbol
+from dwave.optimization.model import ArraySymbol
 
-class BinCount(_ArraySymbol): ...
-class Mean(_ArraySymbol): ...
+class BinCount(ArraySymbol):
+    def __init__(self, arr: ArraySymbol): ...
+
+class Mean(ArraySymbol):
+    def __init__(self, arr: ArraySymbol): ...

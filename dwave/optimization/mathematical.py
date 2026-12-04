@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import collections.abc
 import functools
-import numbers
+import itertools
 import typing
 
 import numpy as np
@@ -139,14 +139,16 @@ def _binaryop(
         f: collections.abc.Callable[..., ArraySymbol],
     ) -> collections.abc.Callable[..., ArraySymbol]:
         @functools.wraps(f)
-        def wrapper(*args: ArraySymbol, **kwargs: ArraySymbol) -> ArraySymbol:
+        def wrapper(*args: ArraySymbolLike, **kwargs: ArraySymbolLike) -> ArraySymbol:
             # First let's make sure we have the correct number of arguments for our function
             if len(args) < 2:
-                raise TypeError(f"{f.__name__}() missing 2 required positional arguments")
+                raise TypeError(
+                    f"{getattr(f, '__name__', 'function')}() missing 2 required positional arguments"
+                )
             if len(args) > 2 and naryop is None:
                 # If we don't have a nary variation then we don't support more than two arguments
                 raise TypeError(
-                    f"{f.__name__}() takes 2 positional arguments but {len(args)} were given"
+                    f"{getattr(f, '__name__', 'function')}() takes 2 positional arguments but {len(args)} were given"
                 )
 
             # For simplicity, let's convert all of the array-likes into np.ndarray.
@@ -154,7 +156,7 @@ def _binaryop(
             # this function having side effects (i.e., adding a new symbol to the model)
             # We also force float64 because that's the underlying type we use, but if we
             # eventually support multiple dtypes we'll want to be more general.
-            arrays: tuple[np.typing.NDArray | ArraySymbol] = tuple(
+            arrays: tuple[np.typing.NDArray | ArraySymbol, ...] = tuple(
                 arg if isinstance(arg, ArraySymbol) else np.asarray(arg, dtype=np.float64)
                 for arg in args
             )
@@ -180,7 +182,10 @@ def _binaryop(
 
             # For NaryOp though we need to do full broadcasting.
             # If naryop is None we shouldn't have been able to get here.
-            return naryop(*broadcast_symbols(*array_symbols), **kwargs)
+            if naryop is None:
+                raise RuntimeError  # shouldn't be reachable
+            else:
+                return naryop(*broadcast_symbols(*array_symbols), **kwargs)
 
         return wrapper
 
@@ -446,14 +451,15 @@ def as_array_symbols(
 @typing.overload
 def atleast_1d(array: ArraySymbol) -> ArraySymbol: ...
 @typing.overload
-def atleast_1d(*arrays: ArraySymbol) -> tuple[ArraySymbol, ...]: ...
+def atleast_1d(array: ArraySymbol, *arrays: ArraySymbol) -> tuple[ArraySymbol, ...]: ...
 
 
-def atleast_1d(*arrays):
+def atleast_1d(array: ArraySymbol, *arrays: ArraySymbol) -> ArraySymbol | tuple[ArraySymbol, ...]:
     """Ensure array symbols are at least one dimensional.
 
     Args:
-        arrays: One or more array symbols.
+        array: An array.
+        arrays: Additional arrays.
 
     Returns:
         Successor array symbol, or a tuple of successor array symbols, with at
@@ -487,13 +493,14 @@ def atleast_1d(*arrays):
     .. versionadded:: 0.6.0
     """
     result: list[ArraySymbol] = []
-    for array in arrays:
-        if not isinstance(array, ArraySymbol):
-            raise TypeError(f"{array!r} is not an array symbol")
-        if array.ndim() == 0:
-            result.append(array.reshape(1))
-        else:
-            result.append(array)
+    for arr in itertools.chain((array,), arrays):
+        try:
+            if arr.ndim() == 0:
+                result.append(arr.reshape(1))
+            else:
+                result.append(arr)
+        except Exception as err:
+            raise TypeError(f"{arr!r} is not an array symbol") from err
     if len(result) == 1:
         return result[0]
     return tuple(result)
@@ -502,14 +509,15 @@ def atleast_1d(*arrays):
 @typing.overload
 def atleast_2d(array: ArraySymbol) -> ArraySymbol: ...
 @typing.overload
-def atleast_2d(*arrays: ArraySymbol) -> tuple[ArraySymbol, ...]: ...
+def atleast_2d(array: ArraySymbol, *arrays: ArraySymbol) -> tuple[ArraySymbol, ...]: ...
 
 
-def atleast_2d(*arrays):
+def atleast_2d(array: ArraySymbol, *arrays: ArraySymbol) -> ArraySymbol | tuple[ArraySymbol, ...]:
     """Ensure array symbols are at least two dimensional.
 
     Args:
-        arrays: One or more array symbols.
+        array: An array.
+        arrays: Additional arrays.
 
     Returns:
         Successor array symbol, or a tuple of successor array symbols, with at
@@ -543,16 +551,17 @@ def atleast_2d(*arrays):
     .. versionadded:: 0.6.0
     """
     result: list[ArraySymbol] = []
-    for array in arrays:
-        if not isinstance(array, ArraySymbol):
-            raise TypeError(f"{array!r} is not an array symbol")
-        shape = array.shape()
-        if len(shape) == 0:
-            result.append(array.reshape(1, 1))
-        elif len(shape) == 1:
-            result.append(array.reshape(1, *shape))
-        else:
-            result.append(array)
+    for arr in itertools.chain((array,), arrays):
+        try:
+            shape = arr.shape()
+            if len(shape) == 0:
+                result.append(arr.reshape(1, 1))
+            elif len(shape) == 1:
+                result.append(arr.reshape(1, *shape))
+            else:
+                result.append(arr)
+        except Exception as err:
+            raise TypeError(f"{arr!r} is not an array symbol") from err
     if len(result) == 1:
         return result[0]
     return tuple(result)
@@ -633,10 +642,10 @@ def broadcast_shapes(*shapes: ShapeLike) -> tuple[int, ...]:
     """
     shape: tuple[int, ...] = tuple()
     for s in shapes:
-        if isinstance(s, numbers.Integral):
+        if isinstance(s, typing.SupportsIndex):
             shape = _broadcast_shapes(shape, (int(s),))
         else:
-            shape = _broadcast_shapes(shape, s)
+            shape = _broadcast_shapes(shape, tuple(map(int, s)))
     return shape
 
 
@@ -778,7 +787,7 @@ def bspline(
     k: int,
     t: np.typing.ArrayLike,
     c: np.typing.ArrayLike,
-) -> ArraySymbol:
+) -> BSpline:
     """Return B-spline values for a symbol.
 
     Args:
@@ -815,7 +824,7 @@ def bspline(
 def concatenate(
     arrays: collections.abc.Sequence[ArraySymbol],
     axis: int = 0,
-) -> ArraySymbol:
+) -> Concatenate:
     """Concatenate one or more symbols across an axis.
 
     Args:
@@ -1125,7 +1134,7 @@ def extract(condition: ArraySymbol, arr: ArraySymbol) -> Extract:
     return Extract(condition, arr)
 
 
-def hstack(arrays: collections.abc.Sequence[ArraySymbol]) -> ArraySymbol:
+def hstack(arrays: collections.abc.Sequence[ArraySymbol]) -> Concatenate:
     """Horizontally stack a sequence of array symbols.
 
     Equivalent to concatenation along the second axis, except for
@@ -1173,8 +1182,8 @@ def hstack(arrays: collections.abc.Sequence[ArraySymbol]) -> ArraySymbol:
 
     .. versionadded:: 0.6.0
     """
-    arrays = atleast_1d(*arrays)
-    if not isinstance(arrays, tuple):
+    arrays: ArraySymbol | tuple[ArraySymbol, ...] = atleast_1d(*arrays)
+    if isinstance(arrays, ArraySymbol):
         arrays = (arrays,)
     if arrays and arrays[0].ndim() == 1:
         return concatenate(arrays, 0)

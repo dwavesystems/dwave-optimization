@@ -16,8 +16,7 @@ import typing
 
 import numpy as np
 
-from dwave.optimization.model import ArraySymbol as _ArraySymbol
-from dwave.optimization.model import Model
+from dwave.optimization.model import ArraySymbol, Model
 from dwave.optimization.typing import (
     ShapeLike,
     _AxesSumsSubjectToType,
@@ -30,7 +29,7 @@ _SumConstraint: typing.TypeAlias = list[
     | tuple[int, list[_ConstraintOperatorType], list[float]]
 ]
 
-class BinaryVariable(_ArraySymbol):
+class BinaryVariable(ArraySymbol):
     def __init__(
         self,
         model: Model,
@@ -46,7 +45,7 @@ class BinaryVariable(_ArraySymbol):
     def sum_constraints(self) -> _SumConstraint: ...
     def upper_bound(self) -> np.typing.NDArray[np.double]: ...
 
-class IntegerVariable(_ArraySymbol):
+class IntegerVariable(ArraySymbol):
     def __init__(
         self,
         model: Model,

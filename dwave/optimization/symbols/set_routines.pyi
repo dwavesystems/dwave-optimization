@@ -12,7 +12,12 @@
 #    See the License for the specific language governing permissions and
 #    limitations under the License.
 
-from dwave.optimization.model import ArraySymbol as _ArraySymbol
+import collections.abc
 
-class IsDisjointCover(_ArraySymbol): ...
-class IsIn(_ArraySymbol): ...
+from dwave.optimization.model import ArraySymbol
+
+class IsDisjointCover(ArraySymbol):
+    def __init__(self, inputs: collections.abc.Sequence[ArraySymbol], n: int): ...
+
+class IsIn(ArraySymbol):
+    def __init__(self, element: ArraySymbol, test_elements: ArraySymbol): ...

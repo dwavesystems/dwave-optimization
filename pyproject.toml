@@ -33,7 +33,8 @@ classifiers = [
     'Programming Language :: Python :: Implementation :: CPython',
 ]
 requires-python = ">=3.11"
-dependencies = [ # Keep synced with dependency-groups.dependencies-oldest
+dependencies = [
+    # Keep synced with dependency-groups.dependencies-oldest and .pre-commit-config.yaml
     "numpy>=2",
 ]
 
@@ -94,7 +95,7 @@ dependencies-all-oldest = [  # Keep synced with project.optional-dependencies
     "dimod==0.12.23; python_version>='3.15' and python_version<'3.16'",
     "dimod; python_version>='3.16'",  # once 3.16 releases we'll lock this down
 
-    "networkx==3.2; python_version<'3,13'",  # oldest we support
+    "networkx==3.2; python_version<'3.13'",  # oldest we support
     "networkx==3.4; python_version>='3.13' and python_version<'3.14'",
     "networkx==3.6; python_version>='3.14' and python_version<'3.15'",
     "networkx==3.7; python_version>='3.15' and python_version<'3.16'",
@@ -128,6 +129,7 @@ format = [
     # pyproject.toml.
     "clang-format==23.1.5",  # latest as of November 2026
     "ruff==0.17.6",  # latest as of November 2026
+    "ty==1.1.0",   # latest as of December 2026
 ]
 pre-commit = [
     "pre-commit~=4.7.0",
@@ -233,3 +235,8 @@ pydocstyle.convention = "google"
 
 [tool.ruff.lint.extend-per-file-ignores]
 "tests/*.py" = ["D"]  # We don't doctest our tests/ directory
+
+# We don't yet run the `ty` pre-commit hook on all files. But we specify them in
+# .pre-commit-config.yaml rather than here so that local runs of `ty` still
+# touch everything. In the future we'll want to move the configuration here.
+# [tool.ty.src]

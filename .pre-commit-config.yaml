@@ -5,6 +5,39 @@ repos:
       - id: ruff-check
         args: [ --fix ]
       - id: ruff-format
+  - repo: local
+    # There is also a https://github.com/astral-sh/ty-pre-commit, but it is
+    # way overkill for what we need. E.g., it builds the entire package just
+    # to get the metadata. Since we only need the Python files and the .pyi stubs
+    # it's a lot easier and faster to just invoke `ty` directly.
+    hooks:
+      - id: ty
+        name: ty check
+        language: python
+        # We don't (yet) want to run `ty` on all of our files so we specify here
+        # a subset. We do it here rather than in `pyproject.toml` because we do
+        # still want `ty` to run in folks' local environments
+        entry: |
+          ty check --config='src = {
+            include = [
+              "**/*.pyi",
+              "dwave/optimization/symbols/binaryop.py",
+              "dwave/optimization/symbols/reduce.py",
+              "dwave/optimization/symbols/unaryop.py",
+              "dwave/optimization/__init__.py",
+              "dwave/optimization/expression.py",
+              "dwave/optimization/mathematical.py",
+              "dwave/optimization/states.py",
+              "dwave/optimization/typing.py",
+              "tests/test_mathematical.py",
+            ],
+            exclude = ["dwave/optimization/symbols/constants.pyi"]
+          }'
+        additional_dependencies:
+          - ty==1.1.0  # must match dependency-groups.format in pyproject.toml
+          - numpy>=2  # must match project.dependencies in pyproject.toml
+        pass_filenames: false
+        types_or: [python, pyi]
   - repo: https://github.com/pre-commit/mirrors-clang-format
     rev: v23.1.5  # must match dependency-groups.format in pyproject.toml
     hooks:

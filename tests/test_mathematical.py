@@ -256,7 +256,7 @@ class TestStack(unittest.TestCase):
 
     def test_nd_arrays(self):
         rng = np.random.default_rng(1)
-        dims = rng.integers(0, 5)
+        dims = rng.integers(0, 5, dtype=int)
         shape = tuple(rng.integers(1, 4) for _ in range(dims + 1))
         model = Model()
         rng = np.random.default_rng(42)
@@ -309,7 +309,7 @@ class TestStack(unittest.TestCase):
         model = Model()
         A = model.constant(np.arange(4).reshape(2, 2))
         with self.assertRaises(TypeError):
-            s = dwave.optimization.stack(A)
+            dwave.optimization.stack(A)  # ty: ignore[invalid-argument-type]
         s = dwave.optimization.stack((A,))
         self.assertEqual(s.shape(), (1, 2, 2))
         self.assertEqual(s.ndim(), 3)

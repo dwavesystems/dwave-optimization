@@ -12,7 +12,7 @@
 #    See the License for the specific language governing permissions and
 #    limitations under the License.
 
-from dwave.optimization.model import ArraySymbol as _ArraySymbol
+from dwave.optimization.model import ArraySymbol
 from dwave.optimization.utilities import _NoValueType
 
 class _ReduceNodeType:
@@ -23,7 +23,7 @@ class _ReduceNodeType:
     Prod: int
     Sum: int
 
-class _ReduceSymbol(_ArraySymbol):
+class _ReduceSymbol(ArraySymbol):
     def __init_subclass__(
         cls,
         /,
@@ -32,7 +32,7 @@ class _ReduceSymbol(_ArraySymbol):
     ): ...
     def __init__(
         self,
-        array: _ArraySymbol,
+        array: ArraySymbol,
         *,
         axis: None | int | tuple[int, ...],
         initial: None | _NoValueType | float,
