@@ -19,7 +19,11 @@ repos:
         # still want `ty` to run in folks' local environments
         entry: |
           ty check --config='src = {
-            include = ["dwave/optimization/mathematical.py", "**/*.pyi"],
+            include = [
+              "**/*.pyi",
+              "dwave/optimization/mathematical.py",
+              "tests/test_mathematical.py",
+            ],
             exclude = ["dwave/optimization/symbols/constants.pyi"]
           }'
         additional_dependencies:
