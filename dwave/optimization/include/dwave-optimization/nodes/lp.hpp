@@ -84,12 +84,15 @@ class LinearProgramNodeBase : public Node {
     /// Return the arguments mapped to predecessor indices
     virtual std::unordered_map<std::string, ssize_t> get_arguments() const = 0;
 
+    /// The minimum and maximum possible values for the state found by the
+    /// linear program.
     virtual double max() const = 0;
     virtual double min() const = 0;
 
     /// Return the objective value. Undefined when the LP is not feasible.
     virtual double objective_value(const State& state) const = 0;
 
+    /// The shape of the state found by the linear program, exactly `(|c|,)`.
     virtual std::span<const ssize_t> shape() const = 0;
 
     /// Return the solution found by the LP solver. May return an empty span in the case
