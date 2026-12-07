@@ -14,13 +14,23 @@
 
 #include "dwave-optimization/nodes/lp.hpp"
 
+#include <algorithm>
+#include <cassert>
+#include <memory>
+#include <ranges>
+#include <span>
+#include <stdexcept>
 #include <string>
+#include <unordered_map>
 #include <utility>
+#include <vector>
 
 #include "../simplex.hpp"
 #include "_state.hpp"
+#include "dwave-optimization/array.hpp"
 #include "dwave-optimization/common.hpp"
 #include "dwave-optimization/graph.hpp"
+#include "dwave-optimization/state.hpp"
 
 namespace dwave::optimization {
 
@@ -189,10 +199,11 @@ LinearProgramNode::LinearProgramNode(
     lb_ptr_(lb_ptr),
     ub_ptr_(ub_ptr),
     linprog_(lingprog_),
-    variables_minmax_(
+    minmax_(
         lb_ptr_ ? lb_ptr_->min() : LinearProgramNode::default_lower_bound(),
         ub_ptr_ ? ub_ptr_->max() : LinearProgramNode::default_upper_bound()
-    ) {
+    ),
+    size_(c_ptr->size()) {
     check_input_arguments(c_ptr, b_lb_ptr, A_ptr, b_ub_ptr, A_eq_ptr, b_eq_ptr, lb_ptr, ub_ptr);
 
     // Finally, add the nodes (if they were passed in) as predecessors. This does
@@ -339,6 +350,10 @@ void LinearProgramNode::initialize_state(
     emplace_data_ptr_<LinearProgramNodeData>(state, std::move(result));
 }
 
+double LinearProgramNode::max() const { return minmax_.supremum; }
+
+double LinearProgramNode::min() const { return minmax_.infimum; }
+
 double LinearProgramNode::objective_value(const dwave::optimization::State& state) const {
     return data_ptr_<LinearProgramNodeData>(state)->result.objective();
 }
@@ -434,13 +449,13 @@ void LinearProgramNode::revert(State& state) const {
     // Nothing to do on revert as all changes are tracked by successor nodes
 }
 
+std::span<const ssize_t> LinearProgramNode::shape() const {
+    return std::span<const ssize_t>(&size_, 1);
+}
+
 std::span<const double> LinearProgramNode::solution(const State& state) const {
     return data_ptr_<LinearProgramNodeData>(state)->result.solution();
 }
-
-std::pair<double, double> LinearProgramNode::variables_minmax() const { return variables_minmax_; }
-
-std::span<const ssize_t> LinearProgramNode::variables_shape() const { return c_ptr_->shape(); }
 
 LinearProgramObjectiveValueNode::LinearProgramObjectiveValueNode(LinearProgramNodeBase* lp_ptr) :
     lp_ptr_(lp_ptr) {
@@ -470,7 +485,7 @@ void LinearProgramObjectiveValueNode::replace_predecessor_(ssize_t index, Node* 
 }
 
 LinearProgramSolutionNode::LinearProgramSolutionNode(LinearProgramNodeBase* lp_ptr) :
-    ArrayOutputMixin(lp_ptr->variables_shape()), lp_ptr_(lp_ptr) {
+    ArrayOutputMixin(lp_ptr->shape()), lp_ptr_(lp_ptr) {
     add_predecessor_(lp_ptr);
 }
 
@@ -514,9 +529,9 @@ bool LinearProgramSolutionNode::integral() const { return false; }
 // Technically these break the "no calling predecessor methods" rule,
 // but we just make sure LinearProgramNode::variables_minmax() doesn't
 // call anything else
-double LinearProgramSolutionNode::max() const { return lp_ptr_->variables_minmax().second; }
+double LinearProgramSolutionNode::max() const { return lp_ptr_->max(); }
 
-double LinearProgramSolutionNode::min() const { return lp_ptr_->variables_minmax().first; }
+double LinearProgramSolutionNode::min() const { return lp_ptr_->min(); }
 
 void LinearProgramSolutionNode::propagate(State& state) const {
     std::span<const double> sol = lp_ptr_->solution(state);

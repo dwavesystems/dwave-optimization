@@ -1,0 +1,9 @@
+---
+upgrade:
+  - |
+    Remove C++ ``LinearProgramNodeBase::variables_minmax()`` and
+    ``LinearProgramNodeBase::variables_shape()`` methods in favour of new
+    ``LinearProgramNodeBase::max()``, ``LinearProgramNodeBase::min()``, and
+    ``LinearProgramNodeBase::shape()`` methods.
+fixes:
+  - Don't access predecessor node when calling ``LinearProgramNodeBase::shape()``.
