@@ -1046,6 +1046,7 @@ void ReshapeNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
 
     assert(index == 0);
     array_ptr_ = array_ptr;
+    sizeinfo_ = array_ptr_->sizeinfo();
 }
 
 void ReshapeNode::revert(State& state) const {
@@ -1391,6 +1392,7 @@ void RollNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
     if (index == 0) {
         assert(std::ranges::equal(array_ptr_->shape(), array_ptr->shape()));
         array_ptr_ = array_ptr;
+        sizeinfo_ = array_ptr_->sizeinfo();
     } else {
         assert(index == 1);
         assert(std::holds_alternative<const Array*>(shift_));
@@ -1760,6 +1762,7 @@ void TransposeNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
 
     assert(index == 0);
     array_ptr_ = array_ptr;
+    sizeinfo_ = array_ptr_->sizeinfo();
 }
 
 }  // namespace dwave::optimization

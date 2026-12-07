@@ -349,6 +349,7 @@ void AccumulateZipNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
             // we're replacing the initial array
             initial_ = dynamic_cast<ArrayNode*>(node_ptr);
             assert(std::get<ArrayNode*>(initial_) != nullptr);
+            // sizeinfo_ does not depend on initial_, so it does not need to be updated
             return;
         }
 
@@ -361,6 +362,7 @@ void AccumulateZipNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
     assert(0 <= index and static_cast<size_t>(index) < operands_.size());
     operands_[index] = dynamic_cast<ArrayNode*>(node_ptr);
     assert(operands_[index] != nullptr);
+    sizeinfo_ = operands_[0]->sizeinfo();
 }
 
 void AccumulateZipNode::revert(State& state) const {

@@ -154,6 +154,7 @@ void SoftMaxNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
 
     assert(index == 0);
     arr_ptr_ = array_ptr;
+    sizeinfo_ = arr_ptr_->sizeinfo();
 }
 
 void SoftMaxNode::revert(State& state) const {

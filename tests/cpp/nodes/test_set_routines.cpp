@@ -290,6 +290,7 @@ TEST_CASE("IsDisjointCoverNode") {
         c3_ptr->take_successors(*c1_ptr);
 
         CHECK_THAT(dc_ptr->predecessors(), RangeEquals({c2_ptr, c3_ptr}));
+        CHECK(dc_ptr->sizeinfo() == SizeInfo(1));
 
         GIVEN("A state") {
             auto state = graph.initialize_state();
@@ -567,6 +568,24 @@ TEST_CASE("IsInNode") {
 
         auto state = graph.initialize_state();
         CHECK_THAT(isin_ptr->view(state), RangeEquals({0, 0, 0, 1}));
+    }
+
+    SECTION("Predecessor replacement with dynamic size") {
+        auto* e0_ptr = graph.emplace_node<SetNode>(5);
+        auto* e1_ptr = graph.emplace_node<SetNode>(5);
+
+        auto* t_ptr = graph.emplace_node<ConstantNode>(std::vector{1, 2});
+
+        auto* isin_ptr = graph.emplace_node<IsInNode>(e0_ptr, t_ptr);
+
+        e1_ptr->take_successors(*e0_ptr);
+
+        CHECK_THAT(isin_ptr->predecessors(), RangeEquals(std::vector<Node*>{e1_ptr, t_ptr}));
+
+        THEN("SizeInfo is still valid") {
+            // The size of isin_ptr is the size of the element array
+            CHECK(isin_ptr->sizeinfo() == e1_ptr->sizeinfo());
+        }
     }
 }
 

@@ -301,6 +301,30 @@ TEMPLATE_TEST_CASE(
         CHECK_THAT(reduce_ptr->predecessors(), RangeEquals({c1_ptr}));
         CHECK_THAT(reduce_ptr->operands(), RangeEquals({c1_ptr}));
     }
+
+    SECTION("Predecessor replacement with dynamic size") {
+        auto graph = Graph();
+
+        auto* x0_ptr = graph.emplace_node<DynamicArrayTestingNode>(
+            std::initializer_list<ssize_t>{-1, 2}, 0.0, 10.0, true, 2, 6
+        );
+        auto* x1_ptr = graph.emplace_node<DynamicArrayTestingNode>(
+            std::initializer_list<ssize_t>{-1, 2}, 0.0, 10.0, true, 2, 6
+        );
+
+        auto* reduce_ptr =
+            graph.emplace_node<ReduceNode<TestType>>(x0_ptr, std::vector<ssize_t>{1});
+
+        x1_ptr->take_successors(*x0_ptr);
+
+        CHECK_THAT(reduce_ptr->predecessors(), RangeEquals({x1_ptr}));
+
+        THEN("SizeInfo is still valid") {
+            // Reducing over the second axis, so the size of reduce_ptr is the size of the
+            // predecessor divided by the length of the second axis
+            CHECK(reduce_ptr->sizeinfo() == x1_ptr->sizeinfo() / 2);
+        }
+    }
 }
 
 TEST_CASE("AllNode/AnyNode") {

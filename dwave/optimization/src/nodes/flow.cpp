@@ -174,6 +174,8 @@ void ExtractNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
         arr_ptr_ = dynamic_cast<ArrayNode*>(node_ptr);
         assert(arr_ptr_ != nullptr);
     }
+
+    sizeinfo_ = SizeInfo(this, 0, condition_ptr_->sizeinfo().max);
 }
 
 void ExtractNode::revert(State& state) const {
@@ -422,6 +424,8 @@ void WhereNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
         y_ptr_ = dynamic_cast<ArrayNode*>(node_ptr);
         assert(y_ptr_ != nullptr);
     }
+
+    sizeinfo_ = wherenode_calculate_sizeinfo(this, condition_ptr_);
 }
 
 void WhereNode::revert(State& state) const { data_ptr_<WhereNodeData>(state)->revert(); }

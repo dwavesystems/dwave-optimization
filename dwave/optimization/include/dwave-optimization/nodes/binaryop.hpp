@@ -255,7 +255,7 @@ class BinaryOpNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, BinaryOpNo
     const interval<double> domain_;  // the range of possible output values
     const bool integral_;            // whether the node will always output integral values
 
-    const SizeInfo sizeinfo_;
+    SizeInfo sizeinfo_;
 };
 
 // We follow NumPy naming convention rather than C++ to distinguish between

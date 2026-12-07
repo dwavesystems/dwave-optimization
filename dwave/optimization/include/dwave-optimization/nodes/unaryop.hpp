@@ -291,6 +291,7 @@ class UnaryOpNode : public ArrayOutputMixin<ArrayNode> {
         Node::replace_predecessor_(index, node_ptr);
         array_ptr_ = dynamic_cast<ArrayNode*>(node_ptr);
         assert(array_ptr_ != nullptr);
+        sizeinfo_ = array_ptr_->sizeinfo();
     }
 
     // This is redundant, because we could dynamic_cast each time from
@@ -300,7 +301,7 @@ class UnaryOpNode : public ArrayOutputMixin<ArrayNode> {
     interval<double> domain_;  // the range of possible output values
     bool integral_;            // whether the node will always output integral values
 
-    const SizeInfo sizeinfo_;
+    SizeInfo sizeinfo_;
 };
 
 using AbsoluteNode = UnaryOpNode<op::absolute>;

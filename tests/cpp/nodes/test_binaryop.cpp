@@ -482,6 +482,23 @@ TEMPLATE_TEST_CASE(
         CHECK_THAT(a_ptr->predecessors(), RangeEquals({x_ptr, z_ptr}));
         CHECK_THAT(a_ptr->operands(), RangeEquals({x_ptr, z_ptr}));
     }
+
+    SECTION("Predecessor replacement with dynamic size") {
+        auto* x0_ptr = graph.emplace_node<ListNode>(4, 0, 4);
+        auto* x1_ptr = graph.emplace_node<ListNode>(4, 0, 4);
+        auto* c_ptr = graph.emplace_node<ConstantNode>(2);
+
+        auto* a_ptr = graph.emplace_node<BinaryOpNode<TestType>>(x0_ptr, c_ptr);
+
+        x1_ptr->take_successors(*x0_ptr);
+
+        CHECK_THAT(a_ptr->predecessors(), RangeEquals(std::vector<Node*>{x1_ptr, c_ptr}));
+
+        THEN("SizeInfo is still valid") {
+            // The rhs is a scalar, so the size of a_ptr is the size of the lhs
+            CHECK(a_ptr->sizeinfo() == x1_ptr->sizeinfo());
+        }
+    }
 }
 
 TEST_CASE("BinaryOpNode - LessEqualNode") {

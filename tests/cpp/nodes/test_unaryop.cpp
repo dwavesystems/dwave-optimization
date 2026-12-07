@@ -275,6 +275,24 @@ TEMPLATE_TEST_CASE(
         CHECK_THAT(unaryop_ptr->predecessors(), RangeEquals({c1_ptr}));
         CHECK_THAT(unaryop_ptr->operands(), RangeEquals({c1_ptr}));
     }
+
+    SECTION("Predecessor replacement with dynamic size") {
+        auto graph = Graph();
+
+        auto* x0_ptr = graph.emplace_node<ListNode>(4, 0, 4);
+        auto* x1_ptr = graph.emplace_node<ListNode>(4, 0, 4);
+
+        auto* unaryop_ptr = graph.emplace_node<UnaryOpNode<TestType>>(x0_ptr);
+
+        x1_ptr->take_successors(*x0_ptr);
+
+        CHECK_THAT(unaryop_ptr->predecessors(), RangeEquals({x1_ptr}));
+
+        THEN("SizeInfo is still valid") {
+            // The size of unaryop_ptr is the size of the predecessor
+            CHECK(unaryop_ptr->sizeinfo() == x1_ptr->sizeinfo());
+        }
+    }
 }
 
 TEST_CASE("UnaryOpNode - AbsoluteNode") {

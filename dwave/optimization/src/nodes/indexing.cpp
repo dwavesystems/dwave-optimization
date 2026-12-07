@@ -1979,6 +1979,9 @@ void BasicIndexingNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
     assert(std::ranges::equal(this->array_ptr_->strides(), array_ptr->strides()));
 
     this->array_ptr_ = array_ptr;
+    // The original and new predecessors have asserted equal shapes, and so the value of
+    // axis0_slice_ remains valid.
+    this->sizeinfo_ = basicindexing_calculate_sizeinfo(this, array_ptr, axis0_slice_);
 }
 
 void BasicIndexingNode::revert(State& state) const {

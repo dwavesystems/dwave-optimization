@@ -1867,6 +1867,61 @@ TEST_CASE("AdvancedIndexingNode") {
 
         CHECK_THAT(adv_ptr->view(state), RangeEquals({13, 15}));
     }
+
+    SECTION("Predecessor replacement with dynamic size - dynamic indexing array") {
+        auto* arr_ptr =
+            graph.emplace_node<ConstantNode>(std::views::iota(0, 10), std::vector<ssize_t>{5, 2});
+
+        auto* s0_ptr = graph.emplace_node<SetNode>(5);
+        auto* s1_ptr = graph.emplace_node<SetNode>(5);
+
+        auto* adv_ptr = graph.emplace_node<AdvancedIndexingNode>(arr_ptr, s0_ptr, Slice());
+
+        s1_ptr->take_successors(*s0_ptr);
+
+        CHECK_THAT(adv_ptr->predecessors(), RangeEquals(std::vector<Node*>{arr_ptr, s1_ptr}));
+
+        THEN("SizeInfo is still valid") {
+            // AdvancedIndexingNode does not (cannot?) cache its SizeInfo, but we'll test it anyway
+            // in case someone clever figures out a case when it could be cached or something.
+            // The first indexer is the dynamic indexing array, so the size of adv_ptr is
+            // the size of the new indexing array times the length of the second axis
+            auto sizeinfo = adv_ptr->sizeinfo();
+
+            CHECK(sizeinfo.array_ptr == s1_ptr);
+            CHECK(sizeinfo.multiplier == 2);
+            CHECK(sizeinfo.offset == 0);
+            CHECK(sizeinfo.min == 0);
+            CHECK(sizeinfo.max == 10);
+        }
+    }
+
+    SECTION("Predecessor replacement with dynamic size - dynamic base array") {
+        auto* arr0_ptr =
+            graph.emplace_node<DynamicArrayTestingNode>(std::initializer_list<ssize_t>{-1, 3});
+        auto* arr1_ptr =
+            graph.emplace_node<DynamicArrayTestingNode>(std::initializer_list<ssize_t>{-1, 3});
+
+        auto* i_ptr = graph.emplace_node<IntegerNode>(std::initializer_list<ssize_t>{2}, 0, 2);
+
+        auto* adv_ptr = graph.emplace_node<AdvancedIndexingNode>(arr0_ptr, Slice(), i_ptr);
+
+        arr1_ptr->take_successors(*arr0_ptr);
+
+        CHECK_THAT(adv_ptr->predecessors(), RangeEquals(std::vector<Node*>{arr1_ptr, i_ptr}));
+
+        THEN("SizeInfo is still valid") {
+            // The first indexer is a slice, so the size of adv_ptr is the size of the new
+            // base array, scaled by (length of the indexing array) / (length of the second axis)
+            CHECK_THAT(adv_ptr->shape(), RangeEquals({-1, 2}));
+
+            auto sizeinfo = adv_ptr->sizeinfo();
+
+            CHECK(sizeinfo.array_ptr == arr1_ptr);
+            CHECK(sizeinfo.multiplier == fraction(2, 3));
+            CHECK(sizeinfo.offset == 0);
+        }
+    }
 }
 
 }  // namespace dwave::optimization

@@ -368,6 +368,25 @@ TEST_CASE("BroadcastToNode") {
         auto state = graph.initialize_state();
         CHECK_THAT(b_ptr->view(state), RangeEquals({0, 1, 4, 0, 1, 4}));
     }
+
+    SECTION("Predecessor replacement with dynamic size") {
+        auto* set0_ptr = graph.emplace_node<SetNode>(5);
+        auto* set1_ptr = graph.emplace_node<SetNode>(5);
+
+        auto* r0_ptr = graph.emplace_node<ReshapeNode>(set0_ptr, std::vector<ssize_t>{-1, 1});
+        auto* r1_ptr = graph.emplace_node<ReshapeNode>(set1_ptr, std::vector<ssize_t>{-1, 1});
+
+        auto* b_ptr = graph.emplace_node<BroadcastToNode>(r0_ptr, std::vector<ssize_t>{-1, 3});
+
+        r1_ptr->take_successors(*r0_ptr);
+
+        CHECK_THAT(b_ptr->predecessors(), RangeEquals({r1_ptr}));
+
+        THEN("SizeInfo is still valid") {
+            // BroadcastToNode uses the default Array::sizeinfo(), which refers only to itself
+            CHECK(b_ptr->sizeinfo() == SizeInfo(b_ptr));
+        }
+    }
 }
 
 TEST_CASE("ConcatenateNode") {
@@ -746,6 +765,7 @@ TEST_CASE("ConcatenateNode") {
         arr1_ptr->take_successors(*arr0_ptr);
 
         CHECK_THAT(concat_ptr->predecessors(), RangeEquals({arr1_ptr, arr2_ptr}));
+        CHECK(concat_ptr->sizeinfo() == SizeInfo(3 + 3));
 
         auto state = graph.initialize_state();
         CHECK_THAT(concat_ptr->view(state), RangeEquals({1, 2, 3, 4, 5, 6}));
@@ -886,6 +906,24 @@ TEST_CASE("CopyNode") {
 
         auto state = graph.initialize_state();
         CHECK_THAT(copy_ptr->view(state), RangeEquals({3, 4, 5}));
+    }
+
+    SECTION("Predecessor replacement with dynamic size") {
+        auto graph = Graph();
+
+        auto* x0_ptr = graph.emplace_node<ListNode>(4, 0, 4);
+        auto* x1_ptr = graph.emplace_node<ListNode>(4, 0, 4);
+
+        auto* copy_ptr = graph.emplace_node<CopyNode>(x0_ptr);
+
+        x1_ptr->take_successors(*x0_ptr);
+
+        CHECK_THAT(copy_ptr->predecessors(), RangeEquals({x1_ptr}));
+
+        THEN("SizeInfo is still valid") {
+            // CopyNode uses the default Array::sizeinfo(), which refers only to itself
+            CHECK(copy_ptr->sizeinfo() == SizeInfo(copy_ptr));
+        }
     }
 }
 
@@ -1223,6 +1261,7 @@ TEST_CASE("PutNode") {
         v1_ptr->take_successors(*v0_ptr);
 
         CHECK_THAT(put_ptr->predecessors(), RangeEquals({a1_ptr, i1_ptr, v1_ptr}));
+        CHECK(put_ptr->sizeinfo() == SizeInfo(5));
 
         auto state = graph.initialize_state();
         CHECK_THAT(put_ptr->view(state), RangeEquals({44, 55, 7, 8, 9}));
@@ -1412,6 +1451,24 @@ TEST_CASE("ReshapeNode") {
 
         auto state = graph.initialize_state();
         CHECK_THAT(reshape_ptr->view(state), RangeEquals({2, 3, 4, 5}));
+    }
+
+    SECTION("Predecessor replacement with dynamic size") {
+        auto graph = Graph();
+
+        auto* x0_ptr = graph.emplace_node<ListNode>(4, 0, 4);
+        auto* x1_ptr = graph.emplace_node<ListNode>(4, 0, 4);
+
+        auto* reshape_ptr = graph.emplace_node<ReshapeNode>(x0_ptr, std::vector<ssize_t>{-1, 1});
+
+        x1_ptr->take_successors(*x0_ptr);
+
+        CHECK_THAT(reshape_ptr->predecessors(), RangeEquals({x1_ptr}));
+
+        THEN("SizeInfo is still valid") {
+            // The size of reshape_ptr is the size of the predecessor
+            CHECK(reshape_ptr->sizeinfo() == x1_ptr->sizeinfo());
+        }
     }
 }
 
@@ -1814,6 +1871,24 @@ TEST_CASE("RollNode") {
         auto state = graph.initialize_state();
         CHECK_THAT(roll_ptr->view(state), RangeEquals(std::vector<double>{5, 6, 7, 4}));
     }
+
+    SECTION("Predecessor replacement with dynamic size") {
+        auto graph = Graph();
+
+        auto* x0_ptr = graph.emplace_node<ListNode>(4, 0, 4);
+        auto* x1_ptr = graph.emplace_node<ListNode>(4, 0, 4);
+
+        auto* roll_ptr = graph.emplace_node<RollNode>(x0_ptr, 1);
+
+        x1_ptr->take_successors(*x0_ptr);
+
+        CHECK_THAT(roll_ptr->predecessors(), RangeEquals({x1_ptr}));
+
+        THEN("SizeInfo is still valid") {
+            // The size of roll_ptr is the size of the predecessor
+            CHECK(roll_ptr->sizeinfo() == x1_ptr->sizeinfo());
+        }
+    }
 }
 
 TEST_CASE("SizeNode") {
@@ -1954,6 +2029,7 @@ TEST_CASE("SizeNode") {
         set1_ptr->take_successors(*set0_ptr);
 
         CHECK_THAT(size_ptr->predecessors(), RangeEquals({set1_ptr}));
+        CHECK(size_ptr->sizeinfo() == SizeInfo(1));
 
         auto state = graph.empty_state();
         set0_ptr->initialize_state(state, {0});
@@ -2348,6 +2424,24 @@ TEST_CASE("TransposeNode") {
 
         auto state = graph.initialize_state();
         CHECK_THAT(transpose_ptr->view(state), RangeEquals({4, 6, 5, 7}));
+    }
+
+    SECTION("Predecessor replacement with dynamic size") {
+        auto graph = Graph();
+
+        auto* x0_ptr = graph.emplace_node<ListNode>(4, 0, 4);
+        auto* x1_ptr = graph.emplace_node<ListNode>(4, 0, 4);
+
+        auto* transpose_ptr = graph.emplace_node<TransposeNode>(x0_ptr);
+
+        x1_ptr->take_successors(*x0_ptr);
+
+        CHECK_THAT(transpose_ptr->predecessors(), RangeEquals({x1_ptr}));
+
+        THEN("SizeInfo is still valid") {
+            // The size of transpose_ptr is the size of the predecessor
+            CHECK(transpose_ptr->sizeinfo() == x1_ptr->sizeinfo());
+        }
     }
 }
 

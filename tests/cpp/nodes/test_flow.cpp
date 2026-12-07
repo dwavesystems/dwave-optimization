@@ -244,6 +244,32 @@ TEST_CASE("ExtractNode") {
 
         CHECK_THAT(extract_ptr->view(state), RangeEquals({5}));
     }
+
+    SECTION("Predecessor replacement with dynamic size") {
+        auto* dyn0_ptr = graph.emplace_node<DynamicArrayTestingNode>(
+            std::initializer_list<ssize_t>{-1, 2}, -1, 5, false
+        );
+        auto* c0_ptr = graph.emplace_node<BasicIndexingNode>(dyn0_ptr, Slice(), 0);
+        auto* a0_ptr = graph.emplace_node<BasicIndexingNode>(dyn0_ptr, Slice(), 1);
+
+        auto* dyn1_ptr = graph.emplace_node<DynamicArrayTestingNode>(
+            std::initializer_list<ssize_t>{-1, 2}, -1, 5, false, 0, 6
+        );
+        auto* c1_ptr = graph.emplace_node<BasicIndexingNode>(dyn1_ptr, Slice(), 0);
+        auto* a1_ptr = graph.emplace_node<BasicIndexingNode>(dyn1_ptr, Slice(), 1);
+
+        auto* extract_ptr = graph.emplace_node<ExtractNode>(c0_ptr, a0_ptr);
+
+        c1_ptr->take_successors(*c0_ptr);
+        a1_ptr->take_successors(*a0_ptr);
+
+        CHECK_THAT(extract_ptr->predecessors(), RangeEquals({c1_ptr, a1_ptr}));
+
+        THEN("SizeInfo is still valid") {
+            // The size of extract_ptr is bounded above by the max size of the new condition
+            CHECK(extract_ptr->sizeinfo() == SizeInfo(extract_ptr, 0, 3));
+        }
+    }
 }
 
 TEST_CASE("WhereNode") {
@@ -649,6 +675,33 @@ TEST_CASE("WhereNode") {
         graph.initialize_state(state);
 
         CHECK_THAT(where_ptr->view(state), RangeEquals({3}));
+    }
+
+    SECTION("Predecessor replacement with dynamic size") {
+        auto* dyn0_ptr =
+            graph.emplace_node<DynamicArrayTestingNode>(std::initializer_list<ssize_t>{-1, 3});
+        auto* c0_ptr = graph.emplace_node<BasicIndexingNode>(dyn0_ptr, Slice(), 0);
+        auto* x0_ptr = graph.emplace_node<BasicIndexingNode>(dyn0_ptr, Slice(), 1);
+        auto* y0_ptr = graph.emplace_node<BasicIndexingNode>(dyn0_ptr, Slice(), 2);
+
+        auto* dyn1_ptr =
+            graph.emplace_node<DynamicArrayTestingNode>(std::initializer_list<ssize_t>{-1, 5});
+        auto* c1_ptr = graph.emplace_node<BasicIndexingNode>(dyn1_ptr, Slice(), 0);
+        auto* x1_ptr = graph.emplace_node<BasicIndexingNode>(dyn1_ptr, Slice(), 1);
+        auto* y1_ptr = graph.emplace_node<BasicIndexingNode>(dyn1_ptr, Slice(), 2);
+
+        auto* where_ptr = graph.emplace_node<WhereNode>(c0_ptr, x0_ptr, y0_ptr);
+
+        c1_ptr->take_successors(*c0_ptr);
+        x1_ptr->take_successors(*x0_ptr);
+        y1_ptr->take_successors(*y0_ptr);
+
+        CHECK_THAT(where_ptr->predecessors(), RangeEquals({c1_ptr, x1_ptr, y1_ptr}));
+
+        THEN("SizeInfo is still valid") {
+            // The size of where_ptr is the size of the condition
+            CHECK(where_ptr->sizeinfo() == c1_ptr->sizeinfo());
+        }
     }
 }
 

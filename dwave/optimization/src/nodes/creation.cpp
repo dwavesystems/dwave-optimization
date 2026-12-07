@@ -445,35 +445,41 @@ void ARangeNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
     const Array* array_ptr = dynamic_cast<const Array*>(node_ptr);
     assert(array_ptr != nullptr);
 
-    if (std::holds_alternative<const Array*>(start_)) {
-        if (index == 0) {
-            // found it!
-            start_ = array_ptr;
-            return;
+    // Replace the matching Array* in start_, stop_, or step_
+    [&]() {
+        if (std::holds_alternative<const Array*>(start_)) {
+            if (index == 0) {
+                // found it!
+                start_ = array_ptr;
+                return;
+            }
+
+            // If we haven't found the Array* we want to replace, then "normalize"
+            // the index so that it looks like it would if start wasn't an array.
+            index -= 1;
         }
 
-        // If we haven't found the Array* we want to replace, then "normalize"
-        // the index so that it looks like it would if start wasn't an array.
-        index -= 1;
-    }
+        if (std::holds_alternative<const Array*>(stop_)) {
+            if (index == 0) {
+                // found it!
+                stop_ = array_ptr;
+                return;
+            }
 
-    if (std::holds_alternative<const Array*>(stop_)) {
-        if (index == 0) {
-            // found it!
-            stop_ = array_ptr;
-            return;
+            // If we haven't found the Array* we want to replace, then "normalize"
+            // the index so that it looks like it would if stop wasn't an array.
+            index -= 1;
         }
 
-        // If we haven't found the Array* we want to replace, then "normalize"
-        // the index so that it looks like it would if stop wasn't an array.
-        index -= 1;
-    }
+        // If we're here then step must be an array and index must be 0 (whether
+        // because that's what was passed or because we've changed it).
+        assert(index == 0);
+        assert(std::holds_alternative<const Array*>(step_));
+        step_ = array_ptr;
+    }();
 
-    // If we're here then step must be an array and index must be 0 (whether
-    // because that's what was passed or because we've changed it).
-    assert(index == 0);
-    assert(std::holds_alternative<const Array*>(step_));
-    step_ = array_ptr;
+    // The predecessor arrays bound the size, so the cached SizeInfo must be recalculated
+    sizeinfo_ = calculate_arange_sizeinfo(this, start_, stop_, step_);
 }
 
 void ARangeNode::revert(State& state) const {

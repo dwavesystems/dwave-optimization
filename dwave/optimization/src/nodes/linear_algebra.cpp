@@ -552,6 +552,8 @@ void MatrixMultiplyNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
         assert(std::ranges::equal(operands_[1]->shape(), array_ptr->shape()));
         operands_[1] = array_ptr;
     }
+
+    sizeinfo_ = get_sizeinfo(operands_[0], operands_[1]);
 }
 
 void MatrixMultiplyNode::revert(State& state) const {

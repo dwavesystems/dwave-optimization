@@ -558,6 +558,33 @@ TEST_CASE("AccumulateZipNode") {
 
         CHECK_THAT(acc_ptr->view(state), RangeEquals({8, 16, 22, 22}));
     }
+
+    SECTION("Predecessor replacement with dynamic size") {
+        auto* x0_ptr = graph.emplace_node<SetNode>(10);
+        auto* x1_ptr = graph.emplace_node<SetNode>(10);
+
+        // a + b
+        auto expression = Graph();
+        std::vector<InputNode*> inputs = {
+            expression.emplace_node<InputNode>(InputNode::unbounded_scalar()),
+            expression.emplace_node<InputNode>(InputNode::unbounded_scalar()),
+        };
+        expression.set_objective(expression.emplace_node<AddNode>(inputs[0], inputs[1]));
+        expression.topological_sort();
+
+        auto* acc_ptr = graph.emplace_node<AccumulateZipNode>(
+            std::make_shared<Graph>(std::move(expression)), std::vector<ArrayNode*>{x0_ptr}, 0.0
+        );
+
+        x1_ptr->take_successors(*x0_ptr);
+
+        CHECK_THAT(acc_ptr->predecessors(), RangeEquals({x1_ptr}));
+
+        THEN("SizeInfo is still valid") {
+            // The size of acc_ptr is the size of its first operand
+            CHECK(acc_ptr->sizeinfo() == x1_ptr->sizeinfo());
+        }
+    }
 }
 
 TEST_CASE("NaryExpressionOpNode") {

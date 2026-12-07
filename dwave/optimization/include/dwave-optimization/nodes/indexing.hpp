@@ -299,7 +299,7 @@ class BasicIndexingNode : public EqualityMixin<ArrayNode, BasicIndexingNode> {
     const bool contiguous_;
 
     const ValuesInfo values_info_;
-    const SizeInfo sizeinfo_;
+    SizeInfo sizeinfo_;
 };
 
 class PermutationNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, PermutationNode>> {

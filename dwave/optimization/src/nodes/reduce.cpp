@@ -1097,6 +1097,9 @@ void ReduceNode<BinaryOp>::replace_predecessor_(ssize_t index, Node* node_ptr) {
 
     assert(index == 0);
     array_ptr_ = array_ptr;
+    // The original and new predecessors have asserted equal shapes, and so the value of
+    // axes_ remains valid.
+    sizeinfo_ = reducenode_calculate_sizeinfo(this, array_ptr_, axes_);
 }
 
 template <class BinaryOp>
