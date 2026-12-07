@@ -252,8 +252,8 @@ class BinaryOpNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, BinaryOpNo
     // predecessors(), but this is more performant
     std::array<Array*, 2> operands_;
 
-    const interval<double> domain_;  // the range of possible output values
-    const bool integral_;            // whether the node will always output integral values
+    interval<double> domain_;  // the range of possible output values
+    bool integral_;            // whether the node will always output integral values
 
     SizeInfo sizeinfo_;
 };

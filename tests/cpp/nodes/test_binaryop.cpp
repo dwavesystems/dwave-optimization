@@ -468,9 +468,11 @@ TEMPLATE_TEST_CASE(
     }
 
     SECTION("predecessor replacement") {
-        auto* x_ptr = graph.emplace_node<IntegerNode>();
+        auto* x_ptr = graph.emplace_node<IntegerNode>(1, 0, 10);
         auto* y_ptr = graph.emplace_node<IntegerNode>();
-        auto* z_ptr = graph.emplace_node<IntegerNode>();
+        auto* z_ptr = graph.emplace_node<AddNode>(
+            graph.emplace_node<IntegerNode>(1, 1, 10), graph.emplace_node<ConstantNode>(0.5)
+        );
 
         auto* a_ptr = graph.emplace_node<BinaryOpNode<TestType>>(x_ptr, y_ptr);
 
@@ -479,8 +481,14 @@ TEMPLATE_TEST_CASE(
 
         z_ptr->take_successors(*y_ptr);
 
-        CHECK_THAT(a_ptr->predecessors(), RangeEquals({x_ptr, z_ptr}));
-        CHECK_THAT(a_ptr->operands(), RangeEquals({x_ptr, z_ptr}));
+        CHECK_THAT(a_ptr->predecessors(), RangeEquals(std::vector<Node*>{x_ptr, z_ptr}));
+
+        // Compare properties against a BinaryOp constructed directly from the desired predecessors
+        auto* a_fresh_ptr = graph.emplace_node<BinaryOpNode<TestType>>(x_ptr, z_ptr);
+        CHECK_THAT(a_ptr->operands(), RangeEquals(a_fresh_ptr->operands()));
+        CHECK(a_ptr->min() == a_fresh_ptr->min());
+        CHECK(a_ptr->max() == a_fresh_ptr->max());
+        CHECK(a_ptr->integral() == a_fresh_ptr->integral());
     }
 
     SECTION("Predecessor replacement with dynamic size") {

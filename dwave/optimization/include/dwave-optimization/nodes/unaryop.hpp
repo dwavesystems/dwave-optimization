@@ -291,6 +291,8 @@ class UnaryOpNode : public ArrayOutputMixin<ArrayNode> {
         Node::replace_predecessor_(index, node_ptr);
         array_ptr_ = dynamic_cast<ArrayNode*>(node_ptr);
         assert(array_ptr_ != nullptr);
+        domain_ = calculate_domain_(this->op, array_ptr_);
+        integral_ = calculate_integral_(this->op, array_ptr_);
         sizeinfo_ = array_ptr_->sizeinfo();
     }
 

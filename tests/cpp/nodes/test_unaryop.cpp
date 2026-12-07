@@ -266,14 +266,20 @@ TEMPLATE_TEST_CASE(
         auto graph = Graph();
 
         auto* c0_ptr = graph.emplace_node<ConstantNode>(std::vector{0, 1, 2, 3});
-        auto* c1_ptr = graph.emplace_node<ConstantNode>(std::vector{7, 6, 5, 4});
+        auto* c1_ptr = graph.emplace_node<ConstantNode>(std::vector{7.1, 6.2, 5.3, 4.4});
 
         auto* unaryop_ptr = graph.emplace_node<UnaryOpNode<TestType>>(c0_ptr);
 
         c1_ptr->take_successors(*c0_ptr);
 
         CHECK_THAT(unaryop_ptr->predecessors(), RangeEquals({c1_ptr}));
-        CHECK_THAT(unaryop_ptr->operands(), RangeEquals({c1_ptr}));
+
+        // Compare properties against a UnaryOp constructed directly from the desired predecessor
+        auto* fresh_ptr = graph.emplace_node<UnaryOpNode<TestType>>(c1_ptr);
+        CHECK_THAT(unaryop_ptr->operands(), RangeEquals(fresh_ptr->operands()));
+        CHECK(unaryop_ptr->min() == fresh_ptr->min());
+        CHECK(unaryop_ptr->max() == fresh_ptr->max());
+        CHECK(unaryop_ptr->integral() == fresh_ptr->integral());
     }
 
     SECTION("Predecessor replacement with dynamic size") {
