@@ -1556,6 +1556,10 @@ void SizeNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
     assert(index == 0);
     array_ptr_ = dynamic_cast<ArrayNode*>(node_ptr);
     assert(array_ptr_ != nullptr);
+    minmax_ = std::make_pair<double, double>(
+        array_ptr_->sizeinfo().min.value_or(0),
+        array_ptr_->sizeinfo().max.value_or(std::numeric_limits<ssize_t>::max())
+    );
 }
 
 // TransposeNode **************************************************************

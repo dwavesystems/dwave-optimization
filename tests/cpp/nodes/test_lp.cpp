@@ -935,7 +935,7 @@ TEST_CASE("LinearProgramNode") {
         auto* b_eq1 = graph.emplace_node<IntegerNode>(std::vector{num_eq}, min, max);
 
         auto* ub0 = graph.emplace_node<IntegerNode>(std::vector{num_variables}, min, max);
-        auto* ub1 = graph.emplace_node<IntegerNode>(std::vector{num_variables}, min, max);
+        auto* ub1 = graph.emplace_node<IntegerNode>(std::vector{num_variables}, 0, 100);
 
         auto* lp0 = graph.emplace_node<LinearProgramNode>(
             c0, b_lb0, A0, nullptr, A_eq0, b_eq0, nullptr, ub0
@@ -963,6 +963,13 @@ TEST_CASE("LinearProgramNode") {
 
         CHECK_THAT(lp0->predecessors(), RangeEquals({c1, b_lb1, A1, A_eq1, b_eq1, ub1}));
         CHECK_THAT(lp1->predecessors(), RangeEquals({c1, b_lb1, A1, A_eq1, b_eq1, ub1}));
+
+        // Check against LinearProgramNode constructed directly with desired predecessors
+        auto* fresh_ptr = graph.emplace_node<LinearProgramNode>(
+            c1, b_lb1, A1, nullptr, A_eq1, b_eq1, nullptr, ub1
+        );
+        CHECK_THAT(lp1->predecessors(), RangeEquals(fresh_ptr->predecessors()));
+        CHECK(lp1->variables_minmax() == fresh_ptr->variables_minmax());
     }
 }
 

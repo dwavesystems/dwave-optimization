@@ -160,6 +160,12 @@ TEST_CASE("BSpline") {
 
         CHECK_THAT(bspline_ptr->predecessors(), RangeEquals({x1_ptr}));
 
+        // Check against BSplineNode constructed directly with desired predecessor
+        auto* fresh_ptr = graph.emplace_node<BSplineNode>(x1_ptr, k, t, c);
+        CHECK_THAT(bspline_ptr->predecessors(), RangeEquals(fresh_ptr->predecessors()));
+        CHECK(bspline_ptr->min() == fresh_ptr->min());
+        CHECK(bspline_ptr->max() == fresh_ptr->max());
+
         auto state = graph.initialize_state();
         CHECK_THAT(bspline_ptr->view(state), RangeEquals({0.125}));
     }

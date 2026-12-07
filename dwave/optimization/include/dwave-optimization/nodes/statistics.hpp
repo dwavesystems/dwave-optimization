@@ -92,7 +92,7 @@ class MeanNode : public ScalarOutputMixin<EqualityMixin<ArrayNode>, true> {
     // these are redundant, but convenient
     const Array* arr_ptr_;
 
-    const std::pair<double, double> minmax_;
+    std::pair<double, double> minmax_;
 };
 
 }  // namespace dwave::optimization

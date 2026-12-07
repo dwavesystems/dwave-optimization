@@ -137,7 +137,7 @@ class ARangeNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, ARangeNode>>
     array_or_int stop_;
     array_or_int step_;
 
-    const std::pair<double, double> values_minmax_;
+    std::pair<double, double> values_minmax_;
     SizeInfo sizeinfo_;
 };
 

@@ -422,6 +422,12 @@ TEST_CASE("MeanNode") {
 
         CHECK_THAT(mean_ptr->predecessors(), RangeEquals({c1_ptr}));
 
+        // Check against MeanNode constructed directly with desired predecessor
+        auto* fresh_ptr = graph.emplace_node<MeanNode>(c1_ptr);
+        CHECK_THAT(mean_ptr->predecessors(), RangeEquals(fresh_ptr->predecessors()));
+        CHECK(mean_ptr->min() == fresh_ptr->min());
+        CHECK(mean_ptr->max() == fresh_ptr->max());
+
         auto state = graph.initialize_state();
         CHECK_THAT(mean_ptr->view(state), RangeEquals({5.5}));
     }

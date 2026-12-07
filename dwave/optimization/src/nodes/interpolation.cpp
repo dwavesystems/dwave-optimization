@@ -171,6 +171,7 @@ void BSplineNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
     assert(index == 0);
     array_ptr_ = dynamic_cast<ArrayNode*>(node_ptr);
     assert(array_ptr_ != nullptr);
+    // minmax_ does not depend on predecessor value
 }
 
 }  // namespace dwave::optimization

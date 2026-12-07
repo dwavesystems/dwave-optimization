@@ -227,6 +227,7 @@ void MeanNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
 
     assert(index == 0);
     arr_ptr_ = array_ptr;
+    minmax_ = calculate_values_minmax_(arr_ptr_);
 }
 
 }  // namespace dwave::optimization

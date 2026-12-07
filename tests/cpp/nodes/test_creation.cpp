@@ -595,6 +595,7 @@ TEST_CASE("ARangeNode") {
 
         auto* x_ptr = graph.emplace_node<ConstantNode>(1);
         auto* y_ptr = graph.emplace_node<ConstantNode>(1);
+        auto* z_ptr = graph.emplace_node<ConstantNode>(2);
 
         SECTION("range(x, x, x); y.take_sucessors(x)") {
             auto* arange_ptr = graph.emplace_node<ARangeNode>(x_ptr, x_ptr, x_ptr);
@@ -614,6 +615,20 @@ TEST_CASE("ARangeNode") {
             CHECK(std::get<const Array*>(arange_ptr->start()) == y_ptr);
             CHECK(std::get<ssize_t>(arange_ptr->stop()) == 1);
             CHECK(std::get<const Array*>(arange_ptr->step()) == y_ptr);
+        }
+
+        SECTION("range(x, 10, 1); z.take_successors(x)") {
+            auto* arange_ptr = graph.emplace_node<ARangeNode>(x_ptr, 10, 1);
+            z_ptr->take_successors(*x_ptr);
+
+            // Check against ARangeNode constructed directly from desired predecessors
+            auto* fresh_ptr = graph.emplace_node<ARangeNode>(z_ptr, 10, 1);
+            CHECK_THAT(arange_ptr->predecessors(), RangeEquals(fresh_ptr->predecessors()));
+            CHECK(arange_ptr->start() == fresh_ptr->start());
+            CHECK(arange_ptr->stop() == fresh_ptr->stop());
+            CHECK(arange_ptr->step() == fresh_ptr->step());
+            CHECK(arange_ptr->min() == fresh_ptr->min());
+            CHECK(arange_ptr->max() == fresh_ptr->max());
         }
     }
 

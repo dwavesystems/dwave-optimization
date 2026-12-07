@@ -147,6 +147,9 @@ void ArgSortNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
     assert(index == 0);
     arr_ptr_ = array_ptr;
     sizeinfo_ = arr_ptr_->sizeinfo();
+    minmax_.second = static_cast<double>(
+        arr_ptr_->sizeinfo().max.value_or(std::numeric_limits<ssize_t>::max()) - 1
+    );
 }
 
 void ArgSortNode::revert(State& state) const {

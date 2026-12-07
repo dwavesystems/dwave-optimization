@@ -480,6 +480,7 @@ void ARangeNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
 
     // The predecessor arrays bound the size, so the cached SizeInfo must be recalculated
     sizeinfo_ = calculate_arange_sizeinfo(this, start_, stop_, step_);
+    values_minmax_ = calculate_values_minmax(start_, stop_, step_);
 }
 
 void ARangeNode::revert(State& state) const {

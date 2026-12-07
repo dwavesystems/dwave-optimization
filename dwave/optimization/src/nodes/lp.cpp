@@ -423,8 +423,16 @@ void LinearProgramNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
     if (check_and_replace(A_eq_ptr_)) return;
     if (check_and_replace(b_eq_ptr_)) return;
 
-    if (check_and_replace(lb_ptr_)) return;
-    if (check_and_replace(ub_ptr_)) return;
+    if (check_and_replace(lb_ptr_)) {
+        variables_minmax_.first =
+            lb_ptr_ ? lb_ptr_->min() : LinearProgramNode::default_lower_bound();
+        return;
+    }
+    if (check_and_replace(ub_ptr_)) {
+        variables_minmax_.second =
+            ub_ptr_ ? ub_ptr_->max() : LinearProgramNode::default_upper_bound();
+        return;
+    }
 
     std::unreachable();
     assert(false and "should never get here");

@@ -223,6 +223,13 @@ TEST_CASE("ArgSortNode") {
 
         CHECK_THAT(argsort_ptr->predecessors(), RangeEquals({c1_ptr}));
 
+        // Check against ArgSortNode constructed directly with desired predecessor,
+        // though, min/max values do not change in this case
+        auto* fresh_ptr = graph.emplace_node<ArgSortNode>(c1_ptr);
+        CHECK_THAT(argsort_ptr->predecessors(), RangeEquals(fresh_ptr->predecessors()));
+        CHECK(argsort_ptr->min() == fresh_ptr->min());
+        CHECK(argsort_ptr->max() == fresh_ptr->max());
+
         auto state = graph.initialize_state();
         CHECK_THAT(argsort_ptr->view(state), RangeEquals({3, 2, 1, 0}));
     }
@@ -231,7 +238,7 @@ TEST_CASE("ArgSortNode") {
         auto graph = Graph();
 
         auto* x0_ptr = graph.emplace_node<ListNode>(4, 0, 4);
-        auto* x1_ptr = graph.emplace_node<ListNode>(4, 0, 4);
+        auto* x1_ptr = graph.emplace_node<ListNode>(5, 0, 5);
 
         auto* argsort_ptr = graph.emplace_node<ArgSortNode>(x0_ptr);
 
@@ -243,6 +250,14 @@ TEST_CASE("ArgSortNode") {
             // The size of argsort_ptr is the size of the predecessor
             CHECK(argsort_ptr->sizeinfo() == x1_ptr->sizeinfo());
         }
+
+        // Check against ArgSortNode constructed directly with desired predecessor.
+        // max value changes because although x0 and x1 have the same shape (-1,),
+        // they have different SizeInfo::max
+        auto* fresh_ptr = graph.emplace_node<ArgSortNode>(x1_ptr);
+        CHECK_THAT(argsort_ptr->predecessors(), RangeEquals(fresh_ptr->predecessors()));
+        CHECK(argsort_ptr->min() == fresh_ptr->min());
+        CHECK(argsort_ptr->max() == fresh_ptr->max());
     }
 }
 

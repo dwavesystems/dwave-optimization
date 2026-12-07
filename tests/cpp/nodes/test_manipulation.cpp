@@ -2022,7 +2022,7 @@ TEST_CASE("SizeNode") {
         auto graph = Graph();
 
         auto* set0_ptr = graph.emplace_node<SetNode>(5);
-        auto* set1_ptr = graph.emplace_node<SetNode>(5);
+        auto* set1_ptr = graph.emplace_node<SetNode>(5, 1, 4);
 
         auto* size_ptr = graph.emplace_node<SizeNode>(set0_ptr);
 
@@ -2030,6 +2030,12 @@ TEST_CASE("SizeNode") {
 
         CHECK_THAT(size_ptr->predecessors(), RangeEquals({set1_ptr}));
         CHECK(size_ptr->sizeinfo() == SizeInfo(1));
+
+        // Check against SizeNode constructed directly with desired predecessor
+        auto* fresh_ptr = graph.emplace_node<SizeNode>(set1_ptr);
+        CHECK_THAT(size_ptr->predecessors(), RangeEquals(fresh_ptr->predecessors()));
+        CHECK(size_ptr->min() == fresh_ptr->min());
+        CHECK(size_ptr->max() == fresh_ptr->max());
 
         auto state = graph.empty_state();
         set0_ptr->initialize_state(state, {0});

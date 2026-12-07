@@ -206,7 +206,7 @@ class LinearProgramNode : public EqualityMixin<LinearProgramNodeBase, LinearProg
 
     linprog_type linprog_;
 
-    const std::pair<double, double> variables_minmax_;
+    std::pair<double, double> variables_minmax_;
 };
 
 /// A scalar node that propagates the objective value of the solution found by the

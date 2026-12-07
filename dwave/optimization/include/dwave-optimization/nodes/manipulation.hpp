@@ -522,7 +522,7 @@ class SizeNode : public ScalarOutputMixin<EqualityMixin<ArrayNode>, true> {
     // pointer to the "array" part of the predecessor
     const Array* array_ptr_;
 
-    const std::pair<double, double> minmax_;
+    std::pair<double, double> minmax_;
 };
 
 // Compute the transpose of predecessor

@@ -77,7 +77,7 @@ class ArgSortNode : public ArrayOutputMixin<EqualityMixin<ArrayNode>> {
     // these are redundant, but convenient
     const Array* arr_ptr_;
 
-    const std::pair<double, double> minmax_;
+    std::pair<double, double> minmax_;
     SizeInfo sizeinfo_;
 };
 
