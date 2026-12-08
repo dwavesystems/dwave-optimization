@@ -97,7 +97,7 @@ class BroadcastToNode : public EqualityMixin<ArrayNode, BroadcastToNode> {
 
     bool contiguous_;
 
-    const ValuesInfo values_info_;
+    ValuesInfo values_info_;
 };
 
 class ConcatenateNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, ConcatenateNode>> {
@@ -137,7 +137,7 @@ class ConcatenateNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, Concate
     std::vector<ArrayNode*> array_ptrs_;
     std::vector<ssize_t> array_starts_;
 
-    const ValuesInfo values_info_;
+    ValuesInfo values_info_;
 };
 
 /// An array node that is a contiguous copy of its predecessor.
@@ -191,7 +191,7 @@ class CopyNode : public ArrayOutputMixin<EqualityMixin<ArrayNode>> {
  private:
     const Array* array_ptr_;
 
-    const ValuesInfo values_info_;
+    ValuesInfo values_info_;
 };
 
 /// Replaces specified elements of an array with the given values.
@@ -254,7 +254,7 @@ class PutNode : public ArrayOutputMixin<EqualityMixin<ArrayNode>> {
     const Array* indices_ptr_;
     const Array* values_ptr_;
 
-    const ValuesInfo values_info_;
+    ValuesInfo values_info_;
 };
 
 /// Propagates the values of its predecessor, interpreted into a different shape.
@@ -328,7 +328,7 @@ class ReshapeNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, ReshapeNode
     // pointer to the "array" part of the predecessor
     const Array* array_ptr_;
 
-    const ValuesInfo values_info_;
+    ValuesInfo values_info_;
     SizeInfo sizeinfo_;
 };
 
@@ -396,7 +396,7 @@ class ResizeNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, ResizeNode>>
 
     const double fill_value_;
 
-    const ValuesInfo values_info_;
+    ValuesInfo values_info_;
 };
 
 class RollNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, RollNode>> {
@@ -493,7 +493,7 @@ class RollNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, RollNode>> {
 
     std::vector<ssize_t> axis_;
 
-    const ValuesInfo values_info_;
+    ValuesInfo values_info_;
     SizeInfo sizeinfo_;
 };
 
@@ -592,7 +592,7 @@ class TransposeNode : public EqualityMixin<ArrayNode> {
     /// The number of indices per stride in the predecessor array.
     const std::vector<ssize_t> array_indices_per_stride_;
     const bool contiguous_;
-    const ValuesInfo values_info_;
+    ValuesInfo values_info_;
     SizeInfo sizeinfo_;
 
     ArrayNode* predeccesor_check_(ArrayNode* array_ptr) const;

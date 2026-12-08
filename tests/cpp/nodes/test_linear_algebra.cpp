@@ -587,7 +587,7 @@ TEST_CASE("MatrixMultiplyNode") {
             std::vector{7, 8, 9, 10, 11, 12}, std::vector<ssize_t>{3, 2}
         );
         auto* y1_ptr = graph.emplace_node<ConstantNode>(
-            std::vector{12, 11, 10, 9, 8, 7}, std::vector<ssize_t>{3, 2}
+            std::vector<double>{13, 14, 15, 16, 17, 18.1}, std::vector<ssize_t>{3, 2}
         );
 
         auto* matmul_ptr = graph.emplace_node<MatrixMultiplyNode>(x0_ptr, y0_ptr);
@@ -595,8 +595,14 @@ TEST_CASE("MatrixMultiplyNode") {
         x1_ptr->take_successors(*x0_ptr);
         y1_ptr->take_successors(*y0_ptr);
 
-        CHECK_THAT(matmul_ptr->predecessors(), RangeEquals({x1_ptr, y1_ptr}));
         CHECK_THAT(matmul_ptr->operands(), RangeEquals({x1_ptr, y1_ptr}));
+
+        // Check against MatrixMultiplyNode constructed directly with desired predecessors
+        auto* fresh_ptr = graph.emplace_node<MatrixMultiplyNode>(x1_ptr, y1_ptr);
+        CHECK_THAT(matmul_ptr->predecessors(), RangeEquals(fresh_ptr->predecessors()));
+        CHECK(matmul_ptr->min() == fresh_ptr->min());
+        CHECK(matmul_ptr->max() == fresh_ptr->max());
+        CHECK(matmul_ptr->integral() == fresh_ptr->integral());
     }
 
     SECTION("Predecessor replacement with dynamic size") {

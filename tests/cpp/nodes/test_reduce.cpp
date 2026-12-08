@@ -290,16 +290,23 @@ TEMPLATE_TEST_CASE(
 
         auto* c0_ptr =
             graph.emplace_node<ConstantNode>(std::vector{0, 1, 2, 3}, std::vector<ssize_t>{2, 2});
-        auto* c1_ptr =
-            graph.emplace_node<ConstantNode>(std::vector{4, 5, 6, 7}, std::vector<ssize_t>{2, 2});
+        auto* c1_ptr = graph.emplace_node<ConstantNode>(
+            std::vector{4.0, 5.0, 6.0, 7.1}, std::vector<ssize_t>{2, 2}
+        );
 
         auto* reduce_ptr =
             graph.emplace_node<ReduceNode<TestType>>(c0_ptr, std::vector<ssize_t>{0});
 
         c1_ptr->take_successors(*c0_ptr);
 
-        CHECK_THAT(reduce_ptr->predecessors(), RangeEquals({c1_ptr}));
         CHECK_THAT(reduce_ptr->operands(), RangeEquals({c1_ptr}));
+
+        // Check against ReduceNode constructed directly with desired predecessors
+        auto* fresh_ptr = graph.emplace_node<ReduceNode<TestType>>(c1_ptr, std::vector<ssize_t>{0});
+        CHECK_THAT(reduce_ptr->predecessors(), RangeEquals(fresh_ptr->predecessors()));
+        CHECK(reduce_ptr->min() == fresh_ptr->min());
+        CHECK(reduce_ptr->max() == fresh_ptr->max());
+        CHECK(reduce_ptr->integral() == fresh_ptr->integral());
     }
 
     SECTION("Predecessor replacement with dynamic size") {

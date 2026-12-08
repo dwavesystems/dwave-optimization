@@ -1838,7 +1838,7 @@ TEST_CASE("AdvancedIndexingNode") {
     SECTION("predecessor replacement") {
         std::vector<double> values0 = {0, 1, 2, 3, 4, 5, 6, 7};
         auto* arr0_ptr = graph.emplace_node<ConstantNode>(values0, std::array<ssize_t, 3>{2, 2, 2});
-        std::vector<double> values1 = {8, 9, 10, 11, 12, 13, 14, 15};
+        std::vector<double> values1 = {8.1, 9, 10, 11, 12, 13, 14, 15};
         auto* arr1_ptr = graph.emplace_node<ConstantNode>(values1, std::array<ssize_t, 3>{2, 2, 2});
 
         auto* index0_ptr = graph.emplace_node<IntegerNode>(std::array<ssize_t, 0>{}, 0, 1);
@@ -1857,6 +1857,14 @@ TEST_CASE("AdvancedIndexingNode") {
             adv_ptr->predecessors(),
             RangeEquals(std::array<Node*, 3>{arr1_ptr, index2_ptr, index3_ptr})
         );
+
+        // Check against AdvancedIndexingNode constructed directly with desired predecessors
+        auto* fresh_ptr =
+            graph.emplace_node<AdvancedIndexingNode>(arr1_ptr, index2_ptr, Slice(), index3_ptr);
+        CHECK_THAT(adv_ptr->predecessors(), RangeEquals(fresh_ptr->predecessors()));
+        CHECK(adv_ptr->min() == fresh_ptr->min());
+        CHECK(adv_ptr->max() == fresh_ptr->max());
+        CHECK(adv_ptr->integral() == fresh_ptr->integral());
 
         auto state = graph.empty_state();
         index0_ptr->initialize_state(state, {0});

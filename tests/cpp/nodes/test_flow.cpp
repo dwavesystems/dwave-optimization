@@ -17,6 +17,7 @@
 
 #include "dwave-optimization/graph.hpp"
 #include "dwave-optimization/nodes/collections.hpp"
+#include "dwave-optimization/nodes/constants.hpp"
 #include "dwave-optimization/nodes/flow.hpp"
 #include "dwave-optimization/nodes/indexing.hpp"
 #include "dwave-optimization/nodes/numbers.hpp"
@@ -226,23 +227,29 @@ TEST_CASE("ExtractNode") {
         auto* x0_ptr = graph.emplace_node<IntegerNode>(std::vector<ssize_t>{}, -10, 10);
 
         auto* c1_ptr = graph.emplace_node<IntegerNode>(std::vector<ssize_t>{}, 0, 5);
-        auto* x1_ptr = graph.emplace_node<IntegerNode>(std::vector<ssize_t>{}, -10, 10);
+        auto* x1_ptr = graph.emplace_node<ConstantNode>(5.1);
 
         auto* extract_ptr = graph.emplace_node<ExtractNode>(c0_ptr, x0_ptr);
 
         c1_ptr->take_successors(*c0_ptr);
         x1_ptr->take_successors(*x0_ptr);
 
-        CHECK_THAT(extract_ptr->predecessors(), RangeEquals({c1_ptr, x1_ptr}));
+        CHECK_THAT(extract_ptr->predecessors(), RangeEquals(std::vector<Node*>{c1_ptr, x1_ptr}));
+
+        // Check against ExtractNode constructed directly with desired predecessors
+        auto* fresh_ptr = graph.emplace_node<ExtractNode>(c1_ptr, x1_ptr);
+        CHECK_THAT(extract_ptr->predecessors(), RangeEquals(fresh_ptr->predecessors()));
+        CHECK(extract_ptr->min() == fresh_ptr->min());
+        CHECK(extract_ptr->max() == fresh_ptr->max());
+        CHECK(extract_ptr->integral() == fresh_ptr->integral());
 
         auto state = graph.empty_state();
         c0_ptr->initialize_state(state, {0});
         x0_ptr->initialize_state(state, {1});
         c1_ptr->initialize_state(state, {1});
-        x1_ptr->initialize_state(state, {5});
         graph.initialize_state(state);
 
-        CHECK_THAT(extract_ptr->view(state), RangeEquals({5}));
+        CHECK_THAT(extract_ptr->view(state), RangeEquals({5.1}));
     }
 
     SECTION("Predecessor replacement with dynamic size") {
@@ -654,8 +661,8 @@ TEST_CASE("WhereNode") {
         auto* y0_ptr = graph.emplace_node<IntegerNode>(std::vector<ssize_t>{}, 0, 10);
 
         auto* c1_ptr = graph.emplace_node<IntegerNode>(std::vector<ssize_t>{}, 0, 5);
-        auto* x1_ptr = graph.emplace_node<IntegerNode>(std::vector<ssize_t>{}, -10, 10);
-        auto* y1_ptr = graph.emplace_node<IntegerNode>(std::vector<ssize_t>{}, 0, 10);
+        auto* x1_ptr = graph.emplace_node<IntegerNode>(std::vector<ssize_t>{}, -11, 10);
+        auto* y1_ptr = graph.emplace_node<ConstantNode>(11.1);
 
         auto* where_ptr = graph.emplace_node<WhereNode>(c0_ptr, x0_ptr, y0_ptr);
 
@@ -663,7 +670,16 @@ TEST_CASE("WhereNode") {
         x1_ptr->take_successors(*x0_ptr);
         y1_ptr->take_successors(*y0_ptr);
 
-        CHECK_THAT(where_ptr->predecessors(), RangeEquals({c1_ptr, x1_ptr, y1_ptr}));
+        CHECK_THAT(
+            where_ptr->predecessors(), RangeEquals(std::vector<Node*>{c1_ptr, x1_ptr, y1_ptr})
+        );
+
+        // Check against WhereNode constructed directly with desired predecessors
+        auto* fresh_ptr = graph.emplace_node<WhereNode>(c1_ptr, x1_ptr, y1_ptr);
+        CHECK_THAT(where_ptr->predecessors(), RangeEquals(fresh_ptr->predecessors()));
+        CHECK(where_ptr->min() == fresh_ptr->min());
+        CHECK(where_ptr->max() == fresh_ptr->max());
+        CHECK(where_ptr->integral() == fresh_ptr->integral());
 
         auto state = graph.empty_state();
         c0_ptr->initialize_state(state, {0});
@@ -671,7 +687,6 @@ TEST_CASE("WhereNode") {
         y0_ptr->initialize_state(state, {2});
         c1_ptr->initialize_state(state, {1});
         x1_ptr->initialize_state(state, {3});
-        y1_ptr->initialize_state(state, {4});
         graph.initialize_state(state);
 
         CHECK_THAT(where_ptr->view(state), RangeEquals({3}));

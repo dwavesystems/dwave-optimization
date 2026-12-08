@@ -84,7 +84,7 @@ class MatrixMultiplyNode : public ArrayOutputMixin<EqualityMixin<ArrayNode>> {
     std::array<const ArrayNode*, 2> operands_;
 
     SizeInfo sizeinfo_;
-    const ValuesInfo values_info_;
+    ValuesInfo values_info_;
 };
 
 }  // namespace dwave::optimization

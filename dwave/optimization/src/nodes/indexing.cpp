@@ -799,6 +799,7 @@ void AdvancedIndexingNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
         // replace the array
         array_ptr_ = dynamic_cast<ArrayNode*>(node_ptr);
         assert(array_ptr_ != nullptr);
+        values_info_ = ValuesInfo(array_ptr_);
         return;
     }
     index -= 1;
@@ -1981,6 +1982,7 @@ void BasicIndexingNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
     this->array_ptr_ = array_ptr;
     // The original and new predecessors have asserted equal shapes, and so the value of
     // axis0_slice_ remains valid.
+    this->values_info_ = ValuesInfo(this->array_ptr_);
     this->sizeinfo_ = basicindexing_calculate_sizeinfo(this, array_ptr, axis0_slice_);
 }
 
@@ -2195,6 +2197,7 @@ void PermutationNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
     if (index == 0) {
         array_ptr_ = dynamic_cast<ArrayNode*>(node_ptr);
         assert(array_ptr_ != nullptr);
+        values_info_ = ValuesInfo(array_ptr_);
     } else {
         assert(index == 1);
         order_ptr_ = dynamic_cast<ArrayNode*>(node_ptr);

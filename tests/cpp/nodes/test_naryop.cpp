@@ -191,16 +191,22 @@ TEMPLATE_TEST_CASE(
         }
 
         THEN("We can replace predecessors") {
-            auto* a0_ptr = graph.emplace_node<ListNode>(4);
-            auto* b0_ptr = graph.emplace_node<ListNode>(4);
-            auto* c0_ptr = graph.emplace_node<ListNode>(4);
+            auto* a0_ptr = graph.emplace_node<ConstantNode>(std::vector{1.0, 2.0, 3.0, 4.0});
+            auto* b0_ptr = graph.emplace_node<ConstantNode>(std::vector{4.0, 5.0, 6.0, 7.0});
+            auto* c0_ptr = graph.emplace_node<ConstantNode>(std::vector{7.0, 8.0, 9.0, 10.1});
 
             a0_ptr->take_successors(*a_ptr);
             b0_ptr->take_successors(*b_ptr);
             c0_ptr->take_successors(*c_ptr);
 
-            CHECK_THAT(p_ptr->predecessors(), RangeEquals({a0_ptr, b0_ptr, c0_ptr}));
             CHECK_THAT(p_ptr->operands(), RangeEquals({a0_ptr, b0_ptr, c0_ptr}));
+
+            // Check against NaryOpNode constructed directly with desired predecessors
+            auto* fresh_ptr = graph.emplace_node<NaryOpNode<TestType>>(a0_ptr, b0_ptr, c0_ptr);
+            CHECK_THAT(p_ptr->predecessors(), RangeEquals(fresh_ptr->predecessors()));
+            CHECK(p_ptr->min() == fresh_ptr->min());
+            CHECK(p_ptr->max() == fresh_ptr->max());
+            CHECK(p_ptr->integral() == fresh_ptr->integral());
         }
     }
 

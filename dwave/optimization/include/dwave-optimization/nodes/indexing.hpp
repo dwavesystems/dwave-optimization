@@ -176,7 +176,7 @@ class AdvancedIndexingNode : public EqualityMixin<ArrayNode, AdvancedIndexingNod
     const ssize_t first_array_index_;  // first axis indexed by an array
     const ssize_t subspace_stride_;
 
-    const ValuesInfo values_info_;
+    ValuesInfo values_info_;
 };
 
 // Basic indexing is indexing by some combination of ints and slices.
@@ -298,7 +298,7 @@ class BasicIndexingNode : public EqualityMixin<ArrayNode, BasicIndexingNode> {
 
     const bool contiguous_;
 
-    const ValuesInfo values_info_;
+    ValuesInfo values_info_;
     SizeInfo sizeinfo_;
 };
 
@@ -337,7 +337,7 @@ class PermutationNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, Permuta
     const Array* array_ptr_;
     const Array* order_ptr_;
 
-    const ValuesInfo values_info_;
+    ValuesInfo values_info_;
 };
 
 }  // namespace dwave::optimization

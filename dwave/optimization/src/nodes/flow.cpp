@@ -173,6 +173,7 @@ void ExtractNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
         assert(index == 1);
         arr_ptr_ = dynamic_cast<ArrayNode*>(node_ptr);
         assert(arr_ptr_ != nullptr);
+        values_info_ = ValuesInfo(arr_ptr_);
     }
 
     sizeinfo_ = SizeInfo(this, 0, condition_ptr_->sizeinfo().max);
@@ -417,12 +418,20 @@ void WhereNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
         condition_ptr_ = dynamic_cast<ArrayNode*>(node_ptr);
         assert(condition_ptr_ != nullptr);
     } else if (index == 1) {
-        x_ptr_ = dynamic_cast<ArrayNode*>(node_ptr);
-        assert(x_ptr_ != nullptr);
+        auto* x_ptr = dynamic_cast<ArrayNode*>(node_ptr);
+        assert(x_ptr != nullptr);
+        // this->shape is cached on ArrayOutputMixin, determined by the same shape x/y predecessors.
+        // Rather than try to change that we'll assert its the same
+        assert(std::ranges::equal(x_ptr_->shape(), x_ptr->shape()));
+        x_ptr_ = x_ptr;
+        values_info_ = ValuesInfo({x_ptr_, y_ptr_});
     } else {
         assert(index == 2);
-        y_ptr_ = dynamic_cast<ArrayNode*>(node_ptr);
-        assert(y_ptr_ != nullptr);
+        auto* y_ptr = dynamic_cast<ArrayNode*>(node_ptr);
+        assert(y_ptr != nullptr);
+        assert(std::ranges::equal(y_ptr_->shape(), y_ptr->shape()));
+        y_ptr_ = y_ptr;
+        values_info_ = ValuesInfo({x_ptr_, y_ptr_});
     }
 
     sizeinfo_ = wherenode_calculate_sizeinfo(this, condition_ptr_);

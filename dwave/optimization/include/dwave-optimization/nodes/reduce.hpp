@@ -124,7 +124,7 @@ class ReduceNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, ReduceNode<B
 
     // The minimum and maximum (inclusive) value that might be returned as well
     // as whether we're integral or not.
-    const ValuesInfo values_info_;
+    ValuesInfo values_info_;
 
     SizeInfo sizeinfo_;
 

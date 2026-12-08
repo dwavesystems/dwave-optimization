@@ -2498,7 +2498,9 @@ TEST_CASE("BasicIndexingNode") {
 
     SECTION("predecessor replacement") {
         auto* x0_ptr = graph.emplace_node<IntegerNode>(std::vector<ssize_t>{2, 2});
-        auto* x1_ptr = graph.emplace_node<IntegerNode>(std::vector<ssize_t>{2, 2});
+        auto* x1_ptr = graph.emplace_node<ConstantNode>(
+            std::vector<double>{4, 5, 6, 7.1}, std::vector<ssize_t>{2, 2}
+        );
 
         auto* basic_ptr = graph.emplace_node<BasicIndexingNode>(x0_ptr, 0, 1);
 
@@ -2506,9 +2508,15 @@ TEST_CASE("BasicIndexingNode") {
 
         CHECK_THAT(basic_ptr->predecessors(), RangeEquals({x1_ptr}));
 
+        // Check against BasicIndexingNode constructed directly with desired predecessors
+        auto* fresh_ptr = graph.emplace_node<BasicIndexingNode>(x1_ptr, 0, 1);
+        CHECK_THAT(basic_ptr->predecessors(), RangeEquals(fresh_ptr->predecessors()));
+        CHECK(basic_ptr->min() == fresh_ptr->min());
+        CHECK(basic_ptr->max() == fresh_ptr->max());
+        CHECK(basic_ptr->integral() == fresh_ptr->integral());
+
         auto state = graph.empty_state();
         x0_ptr->initialize_state(state, {0, 1, 2, 3});
-        x1_ptr->initialize_state(state, {4, 5, 6, 7});
         graph.initialize_state(state);
 
         CHECK_THAT(basic_ptr->view(state), RangeEquals({5}));

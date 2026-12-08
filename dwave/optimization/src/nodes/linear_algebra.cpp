@@ -554,6 +554,7 @@ void MatrixMultiplyNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
     }
 
     sizeinfo_ = get_sizeinfo(operands_[0], operands_[1]);
+    values_info_ = get_values_info(operands_[0], operands_[1]);
 }
 
 void MatrixMultiplyNode::revert(State& state) const {

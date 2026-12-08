@@ -273,6 +273,7 @@ void BroadcastToNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
     assert(std::ranges::equal(array_ptr_->shape(), array_ptr->shape()));
     assert(array_ptr != nullptr);
     array_ptr_ = array_ptr;
+    values_info_ = ValuesInfo(array_ptr_);
 }
 
 void BroadcastToNode::revert(State& state) const {
@@ -477,6 +478,9 @@ void ConcatenateNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
 
     assert(0 <= index and static_cast<size_t>(index) < array_ptrs_.size());
     array_ptrs_[index] = array_ptr;
+    values_info_ = ValuesInfo(
+        std::ranges::transform_view(array_ptrs_, [](auto ptr) -> const Array* { return ptr; })
+    );
 }
 
 void ConcatenateNode::revert(State& state) const { data_ptr_<ArrayNodeStateData>(state)->revert(); }
@@ -523,6 +527,7 @@ void CopyNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
 
     assert(index == 0);
     array_ptr_ = array_ptr;
+    values_info_ = ValuesInfo(array_ptr_);
 }
 
 void CopyNode::revert(State& state) const { data_ptr_<ArrayNodeStateData>(state)->revert(); }
@@ -840,6 +845,8 @@ void PutNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
         assert(std::ranges::equal(values_ptr_->shape(), array_ptr->shape()));
         values_ptr_ = array_ptr;
     }
+
+    values_info_ = ValuesInfo({array_ptr_, values_ptr_});
 }
 
 void PutNode::revert(State& state) const { return data_ptr_<PutNodeState>(state)->revert(); }
@@ -1046,6 +1053,7 @@ void ReshapeNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
 
     assert(index == 0);
     array_ptr_ = array_ptr;
+    values_info_ = ValuesInfo(array_ptr_);
     sizeinfo_ = array_ptr_->sizeinfo();
 }
 
@@ -1161,6 +1169,7 @@ void ResizeNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
 
     assert(index == 0);
     array_ptr_ = array_ptr;
+    values_info_ = resize_compute_values_info(array_ptr_, this->size(), fill_value_);
 }
 
 void ResizeNode::revert(State& state) const {
@@ -1392,6 +1401,7 @@ void RollNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
     if (index == 0) {
         assert(std::ranges::equal(array_ptr_->shape(), array_ptr->shape()));
         array_ptr_ = array_ptr;
+        values_info_ = ValuesInfo(array_ptr_);
         sizeinfo_ = array_ptr_->sizeinfo();
     } else {
         assert(index == 1);
@@ -1766,6 +1776,7 @@ void TransposeNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
 
     assert(index == 0);
     array_ptr_ = array_ptr;
+    values_info_ = ValuesInfo(array_ptr_);
     sizeinfo_ = array_ptr_->sizeinfo();
 }
 

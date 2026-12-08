@@ -357,7 +357,7 @@ TEST_CASE("BroadcastToNode") {
 
     SECTION("predecessor replacement") {
         auto* arr0_ptr = graph.emplace_node<ConstantNode>(std::vector{0, 1, 2});
-        auto* arr1_ptr = graph.emplace_node<ConstantNode>(std::vector{0, 1, 4});
+        auto* arr1_ptr = graph.emplace_node<ConstantNode>(std::vector{1.0, 4.0, 5.1});
 
         auto* b_ptr = graph.emplace_node<BroadcastToNode>(arr0_ptr, std::vector<ssize_t>{2, 3});
 
@@ -365,8 +365,15 @@ TEST_CASE("BroadcastToNode") {
 
         CHECK_THAT(b_ptr->predecessors(), RangeEquals({arr1_ptr}));
 
+        // Check against BroadcastToNode constructed directly with desired predecessors
+        auto* fresh_ptr = graph.emplace_node<BroadcastToNode>(arr1_ptr, std::vector<ssize_t>{2, 3});
+        CHECK_THAT(b_ptr->predecessors(), RangeEquals(fresh_ptr->predecessors()));
+        CHECK(b_ptr->min() == fresh_ptr->min());
+        CHECK(b_ptr->max() == fresh_ptr->max());
+        CHECK(b_ptr->integral() == fresh_ptr->integral());
+
         auto state = graph.initialize_state();
-        CHECK_THAT(b_ptr->view(state), RangeEquals({0, 1, 4, 0, 1, 4}));
+        CHECK_THAT(b_ptr->view(state), RangeEquals({1.0, 4.0, 5.1, 1.0, 4.0, 5.1}));
     }
 
     SECTION("Predecessor replacement with dynamic size") {
@@ -752,7 +759,7 @@ TEST_CASE("ConcatenateNode") {
             std::vector<double>{1, 2.2, 3}, std::vector<ssize_t>{1, 3}
         );
         auto* arr1_ptr = graph.emplace_node<ConstantNode>(
-            std::vector<double>{1, 2, 3}, std::vector<ssize_t>{1, 3}
+            std::vector<double>{2, 2, 3}, std::vector<ssize_t>{1, 3}
         );
         auto* arr2_ptr = graph.emplace_node<ConstantNode>(
             std::vector<double>{4, 5, 6}, std::vector<ssize_t>{1, 3}
@@ -767,8 +774,16 @@ TEST_CASE("ConcatenateNode") {
         CHECK_THAT(concat_ptr->predecessors(), RangeEquals({arr1_ptr, arr2_ptr}));
         CHECK(concat_ptr->sizeinfo() == SizeInfo(3 + 3));
 
+        // Check against ConcatenateNode constructed directly with desired predecessors
+        auto* fresh_ptr =
+            graph.emplace_node<ConcatenateNode>(std::vector<ArrayNode*>{arr1_ptr, arr2_ptr}, 0);
+        CHECK_THAT(concat_ptr->predecessors(), RangeEquals(fresh_ptr->predecessors()));
+        CHECK(concat_ptr->min() == fresh_ptr->min());
+        CHECK(concat_ptr->max() == fresh_ptr->max());
+        CHECK(concat_ptr->integral() == fresh_ptr->integral());
+
         auto state = graph.initialize_state();
-        CHECK_THAT(concat_ptr->view(state), RangeEquals({1, 2, 3, 4, 5, 6}));
+        CHECK_THAT(concat_ptr->view(state), RangeEquals({2, 2, 3, 4, 5, 6}));
     }
 }
 
@@ -896,7 +911,7 @@ TEST_CASE("CopyNode") {
         auto graph = Graph();
 
         auto* x0_ptr = graph.emplace_node<ConstantNode>(std::vector{0, 1, 2});
-        auto* x1_ptr = graph.emplace_node<ConstantNode>(std::vector{3, 4, 5});
+        auto* x1_ptr = graph.emplace_node<ConstantNode>(std::vector{3.0, 4.0, 5.1});
 
         auto* copy_ptr = graph.emplace_node<CopyNode>(x0_ptr);
 
@@ -904,8 +919,15 @@ TEST_CASE("CopyNode") {
 
         CHECK_THAT(copy_ptr->predecessors(), RangeEquals({x1_ptr}));
 
+        // Check against CopyNode constructed directly with desired predecessors
+        auto* fresh_ptr = graph.emplace_node<CopyNode>(x1_ptr);
+        CHECK_THAT(copy_ptr->predecessors(), RangeEquals(fresh_ptr->predecessors()));
+        CHECK(copy_ptr->min() == fresh_ptr->min());
+        CHECK(copy_ptr->max() == fresh_ptr->max());
+        CHECK(copy_ptr->integral() == fresh_ptr->integral());
+
         auto state = graph.initialize_state();
-        CHECK_THAT(copy_ptr->view(state), RangeEquals({3, 4, 5}));
+        CHECK_THAT(copy_ptr->view(state), RangeEquals({3.0, 4.0, 5.1}));
     }
 
     SECTION("Predecessor replacement with dynamic size") {
@@ -1252,7 +1274,7 @@ TEST_CASE("PutNode") {
         auto* i1_ptr = graph.emplace_node<ConstantNode>(std::vector{0, 1});
 
         auto* v0_ptr = graph.emplace_node<ConstantNode>(std::vector{-44, -55});
-        auto* v1_ptr = graph.emplace_node<ConstantNode>(std::vector{44, 55});
+        auto* v1_ptr = graph.emplace_node<ConstantNode>(std::vector{44.1, 55.0});
 
         auto* put_ptr = graph.emplace_node<PutNode>(a0_ptr, i0_ptr, v0_ptr);
 
@@ -1263,8 +1285,15 @@ TEST_CASE("PutNode") {
         CHECK_THAT(put_ptr->predecessors(), RangeEquals({a1_ptr, i1_ptr, v1_ptr}));
         CHECK(put_ptr->sizeinfo() == SizeInfo(5));
 
+        // Check against PutNode constructed directly with desired predecessors
+        auto* fresh_ptr = graph.emplace_node<PutNode>(a1_ptr, i1_ptr, v1_ptr);
+        CHECK_THAT(put_ptr->predecessors(), RangeEquals(fresh_ptr->predecessors()));
+        CHECK(put_ptr->min() == fresh_ptr->min());
+        CHECK(put_ptr->max() == fresh_ptr->max());
+        CHECK(put_ptr->integral() == fresh_ptr->integral());
+
         auto state = graph.initialize_state();
-        CHECK_THAT(put_ptr->view(state), RangeEquals({44, 55, 7, 8, 9}));
+        CHECK_THAT(put_ptr->view(state), RangeEquals({44.1, 55.0, 7.0, 8.0, 9.0}));
     }
 }
 
@@ -1441,7 +1470,7 @@ TEST_CASE("ReshapeNode") {
         auto graph = Graph();
 
         auto* arr0_ptr = graph.emplace_node<ConstantNode>(std::vector{0, 1, 2, 3});
-        auto* arr1_ptr = graph.emplace_node<ConstantNode>(std::vector{2, 3, 4, 5});
+        auto* arr1_ptr = graph.emplace_node<ConstantNode>(std::vector{2.0, 3.0, 4.0, 5.1});
 
         auto* reshape_ptr = graph.emplace_node<ReshapeNode>(arr0_ptr, std::array<ssize_t, 2>{2, 2});
 
@@ -1449,8 +1478,15 @@ TEST_CASE("ReshapeNode") {
 
         CHECK_THAT(reshape_ptr->predecessors(), RangeEquals({arr1_ptr}));
 
+        // Check against ReshapeNode constructed directly with desired predecessors
+        auto* fresh_ptr = graph.emplace_node<ReshapeNode>(arr1_ptr, std::array<ssize_t, 2>{2, 2});
+        CHECK_THAT(reshape_ptr->predecessors(), RangeEquals(fresh_ptr->predecessors()));
+        CHECK(reshape_ptr->min() == fresh_ptr->min());
+        CHECK(reshape_ptr->max() == fresh_ptr->max());
+        CHECK(reshape_ptr->integral() == fresh_ptr->integral());
+
         auto state = graph.initialize_state();
-        CHECK_THAT(reshape_ptr->view(state), RangeEquals({2, 3, 4, 5}));
+        CHECK_THAT(reshape_ptr->view(state), RangeEquals({2.0, 3.0, 4.0, 5.1}));
     }
 
     SECTION("Predecessor replacement with dynamic size") {
@@ -1584,19 +1620,28 @@ TEST_CASE("ResizeNode") {
     SECTION("predecessor replacement") {
         auto graph = Graph();
 
-        auto* set0_ptr = graph.emplace_node<SetNode>(10);
+        auto* set0_ptr = graph.emplace_node<DynamicArrayTestingNode>(
+            std::initializer_list<ssize_t>{-1}, 1, 16, false
+        );
         auto* set1_ptr = graph.emplace_node<SetNode>(10);
 
-        auto* resize_ptr = graph.emplace_node<ResizeNode>(set0_ptr, std::array{5}, 15.1);
+        auto* resize_ptr = graph.emplace_node<ResizeNode>(set0_ptr, std::array{5}, 15);
 
         set1_ptr->take_successors(*set0_ptr);
 
         CHECK_THAT(resize_ptr->predecessors(), RangeEquals({set1_ptr}));
 
+        // Check against ResizeNode constructed directly with desired predecessors
+        auto* fresh_ptr = graph.emplace_node<ResizeNode>(set1_ptr, std::array{5}, 15);
+        CHECK_THAT(resize_ptr->predecessors(), RangeEquals(fresh_ptr->predecessors()));
+        CHECK(resize_ptr->min() == fresh_ptr->min());
+        CHECK(resize_ptr->max() == fresh_ptr->max());
+        CHECK(resize_ptr->integral() == fresh_ptr->integral());
+
         auto state = graph.empty_state();
         set1_ptr->initialize_state(state, {0, 1, 2});
         graph.initialize_state(state);
-        CHECK_THAT(resize_ptr->view(state), RangeEquals(std::vector<double>{0, 1, 2, 15.1, 15.1}));
+        CHECK_THAT(resize_ptr->view(state), RangeEquals(std::vector<double>{0, 1, 2, 15, 15}));
     }
 }
 
@@ -1855,8 +1900,9 @@ TEST_CASE("RollNode") {
 
         auto* arr0_ptr =
             graph.emplace_node<ConstantNode>(std::vector{0, 1, 2, 3}, std::array<ssize_t, 2>{2, 2});
-        auto* arr1_ptr =
-            graph.emplace_node<ConstantNode>(std::vector{4, 5, 6, 7}, std::array<ssize_t, 2>{2, 2});
+        auto* arr1_ptr = graph.emplace_node<ConstantNode>(
+            std::vector{4.0, 5.0, 6.0, 7.1}, std::array<ssize_t, 2>{2, 2}
+        );
 
         auto* shift0_ptr = graph.emplace_node<ConstantNode>(2);
         auto* shift1_ptr = graph.emplace_node<ConstantNode>(3);
@@ -1868,8 +1914,15 @@ TEST_CASE("RollNode") {
 
         CHECK_THAT(roll_ptr->predecessors(), RangeEquals({arr1_ptr, shift1_ptr}));
 
+        // Check against RollNode constructed directly with desired predecessors
+        auto* fresh_ptr = graph.emplace_node<RollNode>(arr1_ptr, shift1_ptr);
+        CHECK_THAT(roll_ptr->predecessors(), RangeEquals(fresh_ptr->predecessors()));
+        CHECK(roll_ptr->min() == fresh_ptr->min());
+        CHECK(roll_ptr->max() == fresh_ptr->max());
+        CHECK(roll_ptr->integral() == fresh_ptr->integral());
+
         auto state = graph.initialize_state();
-        CHECK_THAT(roll_ptr->view(state), RangeEquals(std::vector<double>{5, 6, 7, 4}));
+        CHECK_THAT(roll_ptr->view(state), RangeEquals(std::vector<double>{5.0, 6.0, 7.1, 4.0}));
     }
 
     SECTION("Predecessor replacement with dynamic size") {
@@ -2419,8 +2472,9 @@ TEST_CASE("TransposeNode") {
 
         auto* arr0_ptr =
             graph.emplace_node<ConstantNode>(std::vector{0, 1, 2, 3}, std::array<ssize_t, 2>{2, 2});
-        auto* arr1_ptr =
-            graph.emplace_node<ConstantNode>(std::vector{4, 5, 6, 7}, std::array<ssize_t, 2>{2, 2});
+        auto* arr1_ptr = graph.emplace_node<ConstantNode>(
+            std::vector{4.0, 5.0, 6.0, 7.1}, std::array<ssize_t, 2>{2, 2}
+        );
 
         auto* transpose_ptr = graph.emplace_node<TransposeNode>(arr0_ptr);
 
@@ -2428,8 +2482,15 @@ TEST_CASE("TransposeNode") {
 
         CHECK_THAT(transpose_ptr->predecessors(), RangeEquals({arr1_ptr}));
 
+        // Check against TransposeNode constructed directly with desired predecessors
+        auto* fresh_ptr = graph.emplace_node<TransposeNode>(arr1_ptr);
+        CHECK_THAT(transpose_ptr->predecessors(), RangeEquals(fresh_ptr->predecessors()));
+        CHECK(transpose_ptr->min() == fresh_ptr->min());
+        CHECK(transpose_ptr->max() == fresh_ptr->max());
+        CHECK(transpose_ptr->integral() == fresh_ptr->integral());
+
         auto state = graph.initialize_state();
-        CHECK_THAT(transpose_ptr->view(state), RangeEquals({4, 6, 5, 7}));
+        CHECK_THAT(transpose_ptr->view(state), RangeEquals({4.0, 6.0, 5.0, 7.1}));
     }
 
     SECTION("Predecessor replacement with dynamic size") {

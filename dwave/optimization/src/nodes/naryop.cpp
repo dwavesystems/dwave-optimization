@@ -326,6 +326,7 @@ void NaryOpNode<BinaryOp>::replace_predecessor_(ssize_t index, Node* node_ptr) {
 
     assert(std::ranges::equal(operands_[index]->shape(), array_ptr->shape()));
     operands_[index] = array_ptr;
+    values_info_ = calculate_values_info<BinaryOp>(operands_);
 }
 
 template class NaryOpNode<op::maximum>;

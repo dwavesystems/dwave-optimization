@@ -81,7 +81,7 @@ class ExtractNode : public ArrayOutputMixin<EqualityMixin<ArrayNode>> {
     const Array* condition_ptr_;
     const Array* arr_ptr_;
 
-    const ValuesInfo values_info_;
+    ValuesInfo values_info_;
     SizeInfo sizeinfo_;
 };
 
@@ -129,7 +129,7 @@ class WhereNode : public ArrayOutputMixin<EqualityMixin<ArrayNode>> {
     const Array* x_ptr_;
     const Array* y_ptr_;
 
-    const ValuesInfo values_info_;
+    ValuesInfo values_info_;
     SizeInfo sizeinfo_;
 };
 
