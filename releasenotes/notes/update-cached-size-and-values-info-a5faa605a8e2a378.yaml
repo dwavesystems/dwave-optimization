@@ -1,0 +1,4 @@
+---
+fixes:
+  - |
+    Update the saved SizeInfo, ValuesInfo, or similar members on nodes when replacing predecessors.
