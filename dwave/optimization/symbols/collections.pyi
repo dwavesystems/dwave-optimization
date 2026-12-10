@@ -15,13 +15,15 @@
 import numpy as _np
 
 from dwave.optimization.model import ArraySymbol, Symbol
+from dwave.optimization.symbols.manipulation import Size
 
 class DisjointBitSet(ArraySymbol): ...
 
 class DisjointBitSets(Symbol):
     def set_state(self, index: int, state: _np.typing.ArrayLike) -> None: ...
 
-class DisjointList(ArraySymbol): ...
+class DisjointList(ArraySymbol):
+    def size(self) -> Size: ...  # always dynamic
 
 class DisjointLists(Symbol):
     def __getitem__(self, index: int) -> DisjointList: ...

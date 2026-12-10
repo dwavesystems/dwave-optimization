@@ -32,6 +32,7 @@ from dwave.optimization.mathematical import (
     add,
     exp,
     expit,
+    less_equal,
     maximum,
     minimum,
     put,
@@ -59,7 +60,7 @@ def _require(
     argname: str,
     array_like: numpy.typing.ArrayLike,
     *,
-    dtype: numpy.typing.DTypeLike = None,
+    dtype: numpy.typing.DTypeLike | None = None,
     ndim: int | None = None,
     nonnegative: bool = False,
     positive: bool = False,
@@ -256,10 +257,6 @@ def bin_packing(weights: numpy.typing.ArrayLike, capacity: float) -> Model:
     # Construct model
     model = Model()
 
-    # Add constants
-    weights = model.constant(weights)
-    capacity = model.constant(capacity)
-
     # Create disjoint bit sets to represent bins
     max_bins = num_items
     _, bins = model.disjoint_bit_sets(num_items, max_bins)
@@ -270,10 +267,7 @@ def bin_packing(weights: numpy.typing.ArrayLike, capacity: float) -> Model:
         model.add_constraint((bin_array * weights).sum() <= capacity)
 
     # Minimize the number of bins that are non-empty
-    constant_one = model.constant(1)
-    obj_val = model.constant(0)
-    for i in range(max_bins):
-        obj_val += bins[i].sum() >= constant_one
+    obj_val = add(*(bins[i].sum() >= 1 for i in range(max_bins)))
 
     model.minimize(obj_val)
 
@@ -462,7 +456,11 @@ def capacitated_vehicle_routing(
         depot_distance_vector_return = distances_array[1:, 0]
 
     else:
+        if locations_x is None:
+            raise ValueError("either `distance` or `locations_x` must be provided")
         x = _require("locations_x", locations_x, ndim=1, dtype=float)
+        if locations_y is None:
+            raise ValueError("either `distance` or `locations_x` must be provided")
         y = _require("locations_x", locations_y, ndim=1, dtype=float)
 
         if not len(x) == len(y) == len(demand):
@@ -485,13 +483,13 @@ def capacitated_vehicle_routing(
                 )
 
             customer_demand = demand[1:]
-            customer_locations_x = locations_x[1:]
-            customer_locations_y = locations_y[1:]
+            customer_locations_x = x[1:]
+            customer_locations_y = y[1:]
 
             if depot_x_y is not None:
                 raise ValueError("`depot_x_y` cannot be provided when `demand[0]` is zero.")
 
-            depot_x_y = np.asarray([locations_x[0], locations_y[0]])
+            depot_x_y = np.asarray([x[0], y[0]])
 
         else:
             if depot_x_y is None:
@@ -500,9 +498,11 @@ def capacitated_vehicle_routing(
                     " 0 and `locations_x` and `locations_y` are specified."
                 )
             customer_demand = demand
-            customer_locations_x = locations_x
-            customer_locations_y = locations_y
-            depot_x_y = np.asarray([depot_x_y[0], depot_x_y[1]])
+            customer_locations_x = x
+            customer_locations_y = y
+
+            dxy = np.asarray(depot_x_y)
+            depot_x_y = np.asarray([dxy[0], dxy[1]])
 
         customer_locations_x = customer_locations_x - depot_x_y[0]
         customer_locations_y = customer_locations_y - depot_x_y[1]
@@ -530,7 +530,7 @@ def capacitated_vehicle_routing(
     customer_dist = model.constant(distance_matrix)
     depot_dist = model.constant(depot_distance_vector)
     depot_dist_return = model.constant(depot_distance_vector_return)
-    demand = model.constant(customer_demand)
+    demand_symbol = model.constant(customer_demand)
     capacity = model.constant(vehicle_capacity)
 
     # Add the decision variable
@@ -555,7 +555,7 @@ def capacitated_vehicle_routing(
         route_costs.append(depot_dist_return[routes[r][-1:]].sum())
         route_costs.append(customer_dist[routes[r][:-1], routes[r][1:]].sum())
 
-        model.add_constraint(demand[routes[r]].sum() <= capacity)
+        model.add_constraint(demand_symbol[routes[r]].sum() <= capacity)
 
     model.minimize(add(*route_costs))
 
@@ -795,7 +795,7 @@ def capacitated_vehicle_routing_with_time_windows(
     service_time_ext[:num_customers] = service_time[1:]
     t_service = model.constant(service_time_ext)
 
-    demand = model.constant(customer_demand)
+    demand_symbol = model.constant(customer_demand)
     capacity = model.constant(vehicle_capacity)
     t_depo_close = model.constant(time_window_close[0])
 
@@ -808,7 +808,8 @@ def capacitated_vehicle_routing_with_time_windows(
 
     # Capacity constraint
     capacity_constraints = [
-        (demand[routes[vehicle_idx]].sum() <= capacity) for vehicle_idx in range(number_of_vehicles)
+        (demand_symbol[routes[vehicle_idx]].sum() <= capacity)
+        for vehicle_idx in range(number_of_vehicles)
     ]
     for c in capacity_constraints:
         model.add_constraint(c)
@@ -827,7 +828,7 @@ def capacitated_vehicle_routing_with_time_windows(
         min(num_customers, max(10, 3 * int(num_customers / number_of_vehicles)))
     )
     max_loc_per_route_constraints = [
-        (num_clients_in_route[f"route{v}"] <= max_loc_per_route_constant)
+        less_equal(num_clients_in_route[f"route{v}"], max_loc_per_route_constant)
         for v in range(number_of_vehicles)
     ]
     for mlpr in max_loc_per_route_constraints:
@@ -1048,12 +1049,21 @@ def flow_shop_scheduling(processing_times: numpy.typing.ArrayLike) -> Model:
     return model
 
 
+if typing.TYPE_CHECKING:
+    # We return a `Model` from `job_shop_scheduling` but we annotate it with
+    # some additional methods. To help the type checkers we swap
+    class _JSSModel(Model):
+        def get_end_times(self, state_index: int): ...
+        def get_global_task_ordering(self, state_index: int): ...
+        def get_start_times(self, state_index: int): ...
+
+
 def job_shop_scheduling(
     times: numpy.typing.ArrayLike,
     machines: numpy.typing.ArrayLike,
     *,
     upper_bound: int | None = None,
-) -> Model:
+) -> _JSSModel:
     r"""Generate a model encoding a job-shop scheduling problem.
 
     There are many variants of
@@ -1269,8 +1279,10 @@ def job_shop_scheduling(
         if upper_bound < 1:
             raise ValueError("`upper_bound` must be a positive int")
 
-    # Alright, model construction time
-    model = Model()
+    # Alright, model construction time.
+
+    # See note on _JSSModel for typing
+    model: _JSSModel = Model()  # ty: ignore[invalid-assignment]
 
     num_tasks = num_jobs * num_machines
     NO_TASK = num_tasks
@@ -1448,21 +1460,18 @@ def knapsack(
     # Construct the model
     model = Model()
 
-    weights = model.constant(weights)
+    W = model.constant(weights)
     # for minimization rather than maximization in the objective
-    values = model.constant(-values)
-
-    capacity = model.constant(capacity)
+    V = model.constant(-values)
 
     items = model.set(num_items)
 
     # add the capacity constraint
-    overcapacity = weights[items].sum() <= capacity
-    model.add_constraint(overcapacity)
+    model.add_constraint(W[items].sum() <= capacity)
 
     # The objective is to maximize the value, which is.
     # equivalent to minimizing the negative values
-    model.minimize(values[items].sum())
+    model.minimize(V[items].sum())
 
     model.lock()
     return model
@@ -1573,8 +1582,8 @@ def predict(estimator, X: ArraySymbol) -> ArraySymbol:
 
 
 try:
-    import sklearn
-    from sklearn.neural_network import MLPClassifier, MLPRegressor
+    import sklearn  # ty: ignore[import-not-found]
+    from sklearn.neural_network import MLPClassifier, MLPRegressor  # ty: ignore[import-not-found]
 except ImportError:
     pass
 else:
