@@ -24,6 +24,7 @@ __all__ = []
 # Some types we can re-use until we get 3.12+ generic functions.
 P = typing.ParamSpec("P")
 R = typing.TypeVar("R")
+M = typing.TypeVar("M")
 
 
 # Adopted from NumPy under BSD license
@@ -111,7 +112,9 @@ def _file_object_arg(
     return decorator
 
 
-def _lock(method: typing.Callable[P, R]) -> typing.Callable[P, R]:
+def _lock(
+    method: typing.Callable[typing.Concatenate[M, P], R],
+) -> typing.Callable[typing.Concatenate[M, P], R]:
     """Decorator for Model methods that lock the model for the duration."""
 
     @functools.wraps(method)

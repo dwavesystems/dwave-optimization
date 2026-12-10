@@ -29,6 +29,7 @@ repos:
               "dwave/optimization/mathematical.py",
               "dwave/optimization/states.py",
               "dwave/optimization/typing.py",
+              "dwave/optimization/utilities.py",
               "tests/test_mathematical.py",
             ],
             exclude = ["dwave/optimization/symbols/constants.pyi"]
