@@ -19,21 +19,11 @@ repos:
         # still want `ty` to run in folks' local environments
         entry: |
           ty check --config='src = {
-            include = [
-              "**/*.pyi",
-              "dwave/optimization/symbols/binaryop.py",
-              "dwave/optimization/symbols/reduce.py",
-              "dwave/optimization/symbols/unaryop.py",
-              "dwave/optimization/__init__.py",
-              "dwave/optimization/expression.py",
-              "dwave/optimization/generators.py",
-              "dwave/optimization/mathematical.py",
-              "dwave/optimization/states.py",
-              "dwave/optimization/typing.py",
-              "dwave/optimization/utilities.py",
-              "tests/test_mathematical.py",
-            ],
-            exclude = ["dwave/optimization/symbols/constants.pyi"]
+            exclude = [
+              "dwave/optimization/symbols/constants.pyi",
+              "dwave/optimization/_mixins.py",
+              "tests/**/*.py"
+            ]
           }'
         additional_dependencies:
           - ty==1.1.0  # must match dependency-groups.format in pyproject.toml
