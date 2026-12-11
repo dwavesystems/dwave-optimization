@@ -27,6 +27,7 @@ import struct
 import tempfile
 import typing
 import warnings
+import weakref
 import zipfile
 
 import numpy as np
@@ -54,7 +55,10 @@ if typing.TYPE_CHECKING:
     )
     from dwave.optimization.utilities import _NoValueType
 
+    # Some types we can re-use until we get 3.12+ generic functions.
+    P = typing.ParamSpec("P")
     T = typing.TypeVar("T")
+    R = typing.TypeVar("R")
 
 __all__ = []
 
@@ -70,18 +74,24 @@ KNOWN_SERIALIZATION_VERSIONS = (
 
 
 class _ConstantCache:
+    __slots__ = ("constant_cache", "model_ref")
+
+    constant_cache: dict[bytes, symbols.Constant]
+    model_ref: weakref.ReferenceType[Model]  # avoid circular ownership
+
     def __init__(self, model: Model):
-        self.model: Model = model
-        self.constant_cache: dict[bytes, symbols.Constant] = dict()
+        self.model_ref = weakref.ref(model)
+        self.constant_cache = dict()
 
     def __call__(self, array_like: np.typing.ArrayLike) -> symbols.Constant:
-        r"""Create a constant symbol.
+        """Create a constant symbol.
 
         See :meth:`~Model.constant`.
         """
-        from dwave.optimization.symbols import Constant  # avoid circular import
-
-        array = np.asarray_chkfinite(array_like, dtype=np.double, order="C")
+        # Constant will ultimately convert the array into a contiguous array
+        # of doubles, so that's what we hash on. We defer to the Constant
+        # symbol itself on the handling of inf/nan
+        array = np.asarray(array_like, dtype=np.double, order="C")
 
         # Hash the incoming array to a unique key for use in the constant cache.
         # Using BLAKE2b as it is the fastest hash available in hashlib.
@@ -93,11 +103,13 @@ class _ConstantCache:
         hash_val = h.digest()
 
         if hash_val in self.constant_cache:
-            assert np.all(array == self.constant_cache[hash_val].state())
+            assert np.array_equal(array, self.constant_cache[hash_val].state())
             return self.constant_cache[hash_val]
 
-        constant = Constant(self.model, array_like)
-        self.constant_cache[hash_val] = constant
+        from dwave.optimization.symbols import Constant
+
+        model: Model = self.model_ref()  # ty: ignore[invalid-assignment] because it's not None
+        constant = self.constant_cache[hash_val] = Constant(model, array)
         return constant
 
     def clear_cache(self):
@@ -127,9 +139,19 @@ class _ConstantCache:
         """
         self.constant_cache.clear()
 
-    # If additional methods are added, don't forget to make them available before
-    # the cache has been instantiated! See comment below .constant(...) method
-    # definition.
+
+# The `.constant()` method replaces itself with a `_ConstantCache` the first
+# time it's called. So we lie about the type on the class to match.
+@typing.no_type_check  # only applies to the contents
+def _annotate_constant_method(
+    method: collections.abc.Callable[P, R],
+) -> _ConstantCache:
+
+    # Make sure the clear_cache method is available even if `.constant()` has never
+    # been called. An edge case for sure, but an easy one to support.
+    method.clear_cache = functools.update_wrapper(lambda: None, _ConstantCache.clear_cache)
+
+    return method
 
 
 class _ModelMixin:
@@ -320,6 +342,7 @@ class _ModelMixin:
             axes_sums_subject_to=axes_sums_subject_to,
         )
 
+    @_annotate_constant_method
     def constant(self: Model, array_like: np.typing.ArrayLike) -> symbols.Constant:
         r"""Add a constant to the model.
 
@@ -361,10 +384,6 @@ class _ModelMixin:
         """
         self.__dict__["constant"] = cache = _ConstantCache(self)
         return cache(array_like)
-
-    # Make sure the clear_cache method is available even if `.constant()` has never
-    # been called. An edge case for sure, but an easy one to support.
-    constant.clear_cache = functools.update_wrapper(lambda: None, _ConstantCache.clear_cache)
 
     def disjoint_bit_sets(
         self,

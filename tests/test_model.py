@@ -239,6 +239,23 @@ class TestModel(unittest.TestCase):
         self.assertTrue(c_iter.state(0))
         self.assertTrue(c_direct.state(0))
 
+    def test_constant(self):
+        model = Model()
+
+        # We can call the constant cache before ever constructing a constant
+        model.constant.clear_cache()
+
+        arr = np.arange(1000)
+
+        c0 = model.constant(arr)
+        c1 = model.constant(arr)
+        self.assertEqual(c0.id(), c1.id())
+
+        model.constant.clear_cache()
+
+        c2 = model.constant(arr)
+        self.assertNotEqual(c0.id(), c2.id())
+
     def test_feasible(self):
         model = Model()
         i = model.integer()
