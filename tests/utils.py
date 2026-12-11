@@ -20,6 +20,7 @@ import unittest
 import numpy as np
 
 import dwave.optimization
+import dwave.optimization.symbols
 from dwave.optimization import Model
 from dwave.optimization.model import ArraySymbol
 

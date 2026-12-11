@@ -14,4 +14,5 @@
 
 from dwave.optimization.model import ArraySymbol
 
-class QuadraticModel(ArraySymbol): ...
+class QuadraticModel(ArraySymbol):
+    def __init__(self, model: ArraySymbol, quadratic, linear): ...

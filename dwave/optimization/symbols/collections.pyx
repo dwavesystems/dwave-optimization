@@ -476,6 +476,9 @@ cdef class DisjointLists(Symbol):
     def __getitem__(self, index: int):
         return DisjointList(self, index)
 
+    def __iter__(self):
+        yield from (self[i] for i in range(self.num_disjoint_lists()))
+
     @classmethod
     def _from_ptr(cls, model, capsule):
         cdef DisjointLists sym = super()._from_ptr(model, capsule)
