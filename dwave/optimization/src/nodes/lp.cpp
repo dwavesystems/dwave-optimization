@@ -527,7 +527,7 @@ void LinearProgramSolutionNode::initialize_state(State& state) const {
 bool LinearProgramSolutionNode::integral() const { return false; }
 
 // Technically these break the "no calling predecessor methods" rule,
-// but we just make sure LinearProgramNode::variables_minmax() doesn't
+// but we just make sure LinearProgramNode::min()/::max() don't
 // call anything else
 double LinearProgramSolutionNode::max() const { return lp_ptr_->max(); }
 
