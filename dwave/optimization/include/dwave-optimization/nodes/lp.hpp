@@ -14,10 +14,17 @@
 
 #pragma once
 
+#include <functional>
+#include <limits>
 #include <span>
+#include <string>
+#include <unordered_map>
+#include <vector>
 
 #include "dwave-optimization/array.hpp"
+#include "dwave-optimization/common.hpp"
 #include "dwave-optimization/graph.hpp"
+#include "dwave-optimization/interval.hpp"
 #include "dwave-optimization/state.hpp"
 
 namespace dwave::optimization {
@@ -77,16 +84,20 @@ class LinearProgramNodeBase : public Node {
     /// Return the arguments mapped to predecessor indices
     virtual std::unordered_map<std::string, ssize_t> get_arguments() const = 0;
 
+    /// The minimum and maximum possible values for the state found by the
+    /// linear program.
+    virtual double max() const = 0;
+    virtual double min() const = 0;
+
     /// Return the objective value. Undefined when the LP is not feasible.
     virtual double objective_value(const State& state) const = 0;
+
+    /// The shape of the state found by the linear program, exactly `(|c|,)`.
+    virtual std::span<const ssize_t> shape() const = 0;
 
     /// Return the solution found by the LP solver. May return an empty span in the case
     /// that the solver did not succeed or the solution is unchanged.
     virtual std::span<const double> solution(const State& state) const = 0;
-
-    virtual std::pair<double, double> variables_minmax() const = 0;
-
-    virtual std::span<const ssize_t> variables_shape() const = 0;
 
  protected:
     /// Enforce the rules on the input node(s).
@@ -154,6 +165,12 @@ class LinearProgramNode : public EqualityMixin<LinearProgramNodeBase, LinearProg
     /// Initialize the state with the given solution
     void initialize_state(State& state, const std::span<const double> solution) const;
 
+    /// @copydoc LinearProgramNodeBase::max()
+    double max() const override;
+
+    /// @copydoc LinearProgramNodeBase::min()
+    double min() const override;
+
     /// @copydoc LinearProgramNodeBase::objective_value()
     double objective_value(const State& state) const override;
 
@@ -163,14 +180,11 @@ class LinearProgramNode : public EqualityMixin<LinearProgramNodeBase, LinearProg
     /// @copydoc Node::revert()
     void revert(State& state) const override;
 
+    /// @copydoc LinearProgramNodeBase::shape()
+    std::span<const ssize_t> shape() const override;
+
     /// @copydoc LinearProgramNodeBase::solution()
     std::span<const double> solution(const State& state) const override;
-
-    /// @copydoc LinearProgramNodeBase::variables_minmax()
-    std::pair<double, double> variables_minmax() const override;
-
-    /// @copydoc LinearProgramNodeBase::variables_shape()
-    std::span<const ssize_t> variables_shape() const override;
 
  protected:
     void replace_predecessor_(ssize_t index, Node* node_ptr) override;
@@ -206,7 +220,8 @@ class LinearProgramNode : public EqualityMixin<LinearProgramNodeBase, LinearProg
 
     linprog_type linprog_;
 
-    const std::pair<double, double> variables_minmax_;
+    const interval<double> minmax_;
+    const ssize_t size_;
 };
 
 /// A scalar node that propagates the objective value of the solution found by the
