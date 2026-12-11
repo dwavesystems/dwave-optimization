@@ -20,7 +20,11 @@ repos:
         entry: |
           ty check --config='src = {
             exclude = [
-              "tests/**/*.py"
+              "tests/test_generators.py",
+              "tests/test_model.py",
+              "tests/test_serialization.py",
+              "tests/test_symbols.py",
+              "tests/test_utilities.py",
             ]
           }'
         additional_dependencies:
