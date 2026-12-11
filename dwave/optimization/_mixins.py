@@ -158,7 +158,7 @@ class _ModelMixin:
     __slots__ = ()
 
     def binary(
-        self,
+        self: Model,
         shape: ShapeLike | None = None,
         lower_bound: np.typing.ArrayLike | None = None,
         upper_bound: np.typing.ArrayLike | None = None,
@@ -386,7 +386,7 @@ class _ModelMixin:
         return cache(array_like)
 
     def disjoint_bit_sets(
-        self,
+        self: Model,
         primary_set_size: int,
         num_disjoint_sets: int,
     ) -> tuple[symbols.DisjointBitSets, tuple[symbols.DisjointBitSet, ...]]:
@@ -461,7 +461,7 @@ class _ModelMixin:
         return main, sets
 
     def disjoint_lists(
-        self,
+        self: Model,
         primary_set_size: int,
         num_disjoint_lists: int,
     ) -> tuple[symbols.DisjointLists, tuple[symbols.DisjointList, ...]]:
@@ -520,7 +520,7 @@ class _ModelMixin:
         return disjoint_lists, tuple(disjoint_lists)
 
     def disjoint_lists_symbol(
-        self,
+        self: Model,
         primary_set_size: int,
         num_disjoint_lists: int,
     ) -> symbols.DisjointLists:
@@ -593,7 +593,7 @@ class _ModelMixin:
 
         return disjoint_lists
 
-    def feasible(self, index: int = 0) -> bool:
+    def feasible(self: Model, index: int = 0) -> bool:
         """Check the feasibility of a state.
 
         Args:
@@ -628,6 +628,7 @@ class _ModelMixin:
 
     @classmethod
     @_file_object_arg(arg_index=1, arg_name="file", mode="rb")  # convert path-like into file-like
+    @typing.no_type_check  # we rely a lot on duck typing in this method
     def from_file(
         cls,
         file: str | os.PathLike[str] | typing.BinaryIO,
@@ -690,9 +691,10 @@ class _ModelMixin:
         elif not isinstance(substitute, collections.abc.Mapping):
             raise TypeError("expected substitute to be a mapping of node names to classes")
 
+        # The type annotation on the function lies, this is safe
         version, header_data = cls._from_file_header(file)
 
-        model = cls()
+        model: Model = cls()
 
         with zipfile.ZipFile(file, mode="r") as zf:
             model_info = json.loads(zf.read("info.json"))
@@ -775,7 +777,7 @@ class _ModelMixin:
                 "instead"
             )
 
-        version: tuple[int, int] = tuple(file.read(2))
+        version: tuple[int, int] = tuple(file.read(2))  # ty: ignore[invalid-assignment]
 
         if version not in KNOWN_SERIALIZATION_VERSIONS:
             raise ValueError(
@@ -790,7 +792,7 @@ class _ModelMixin:
         return version, header_data
 
     def _header_data(
-        self, *, only_decision: bool, max_num_states: int | None = None
+        self: Model, *, only_decision: bool, max_num_states: int | None = None
     ) -> dict[str, int]:
         """The header data associated with the model (but not the states)."""
         num_nodes = self.num_decisions() if only_decision else self.num_nodes()
@@ -816,10 +818,10 @@ class _ModelMixin:
         )
 
     def input(
-        self,
+        self: Model,
         shape: tuple[int, ...] = (),
-        lower_bound: float | None = -float("inf"),
-        upper_bound: float | None = +float("inf"),
+        lower_bound: float | None = -np.inf,
+        upper_bound: float | None = +np.inf,
         integral: bool | None = None,
     ) -> symbols.Input:
         """Add an input symbol as a placeholder for a decision variable.
@@ -879,7 +881,7 @@ class _ModelMixin:
         )
 
     def integer(
-        self,
+        self: Model,
         shape: ShapeLike | None = None,
         lower_bound: np.typing.ArrayLike | None = None,
         upper_bound: np.typing.ArrayLike | None = None,
@@ -1074,7 +1076,7 @@ class _ModelMixin:
     @_file_object_arg(arg_index=1, arg_name="file", mode="wb")  # convert path-like into file-like
     @_lock
     def into_file(
-        self,
+        self: Model,
         file: str | os.PathLike[str] | typing.BinaryIO,
         *,
         max_num_states: int = 0,
@@ -1178,7 +1180,7 @@ class _ModelMixin:
         from dwave.optimization.symbols.reduce import Prod, Sum  # see note below
 
         version, model_info = self._into_file_header(
-            file,
+            file,  # ty: ignore[invalid-argument-type] the type annotation for this object is a lie
             version=version,
             max_num_states=max_num_states,
             only_decision=only_decision,
@@ -1250,7 +1252,7 @@ class _ModelMixin:
             zf.writestr("constraints.json", encoder.encode(constraints))
 
     def _into_file_header(
-        self,
+        self: Model,
         file: io.BytesIO,
         *,
         version: tuple[int, int] | None,
@@ -1303,7 +1305,7 @@ class _ModelMixin:
         return version, model_info
 
     def list(
-        self,
+        self: Model,
         n: int,
         min_size: int | None = None,
         max_size: int | None = None,
@@ -1418,7 +1420,7 @@ class _ModelMixin:
         return QuadraticModel(x, quadratic, linear)
 
     def set(
-        self,
+        self: Model,
         n: int,
         min_size: int = 0,
         max_size: int | None = None,
@@ -1463,7 +1465,7 @@ class _ModelMixin:
 
         return SetVariable(self, n, min_size, n if max_size is None else max_size)
 
-    def to_file(self, **kwargs) -> typing.BinaryIO:
+    def to_file(self: Model, **kwargs) -> typing.BinaryIO:
         """Serialize the model to a new file-like object.
 
         Examples:
@@ -1510,6 +1512,7 @@ class _ModelMixin:
         return file
 
     # NetworkX might not be installed so we just say we return an object
+    @typing.no_type_check  # NetworkX doesn't have typing as of networkx==3.7
     def to_networkx(self) -> object:
         """Convert the model to a NetworkX graph.
 
@@ -1731,7 +1734,7 @@ class _ArraySymbolMixin(_SymbolMixin):
     def __add__(self: ArraySymbol, rhs: ArraySymbolLike) -> symbols.Add:
         from dwave.optimization.mathematical import add  # avoid circular import
 
-        return add(self, rhs)
+        return add(self, rhs)  # ty: ignore[invalid-explicit-return] we know it's never NaryAdd
 
     @_TypeError_to_NotImplemented
     def __iadd__(self: ArraySymbol, rhs: ArraySymbolLike) -> symbols.NaryAdd:
@@ -1752,7 +1755,7 @@ class _ArraySymbolMixin(_SymbolMixin):
     def __radd__(self: ArraySymbol, lhs: ArraySymbolLike) -> symbols.Add:
         from dwave.optimization.mathematical import add  # avoid circular import
 
-        return add(lhs, self)
+        return add(lhs, self)  # ty: ignore[invalid-explicit-return] we know it's never NaryAdd
 
     def __bool__(self) -> typing.NoReturn:
         # Follow NumPy as disallow conversion to boolean
@@ -1810,9 +1813,9 @@ class _ArraySymbolMixin(_SymbolMixin):
 
             out = dwave.optimization.symbols.AdvancedIndexing(out, *adv)
 
-        return out
+        return out  # ty: ignore[invalid-explicit-return] it will be some sort of indexer
 
-    def __iter__(self) -> collections.abc.Iterator[ArraySymbol]:
+    def __iter__(self: ArraySymbol) -> collections.abc.Iterator[ArraySymbol]:
         if self.ndim() <= 0:
             # NumPy's error is TypeError("iteration over a 0-d array"), so match
             # that.
@@ -1859,13 +1862,13 @@ class _ArraySymbolMixin(_SymbolMixin):
     def __mul__(self: ArraySymbol, rhs: ArraySymbolLike) -> symbols.Multiply:
         from dwave.optimization.mathematical import multiply  # avoid circular import
 
-        return multiply(self, rhs)
+        return multiply(self, rhs)  # ty: ignore[invalid-explicit-return] never NaryMultiply
 
     @_TypeError_to_NotImplemented
     def __rmul__(self: ArraySymbol, lhs: ArraySymbolLike) -> symbols.Multiply:
         from dwave.optimization.mathematical import multiply  # avoid circular import
 
-        return multiply(lhs, self)
+        return multiply(lhs, self)  # ty: ignore[invalid-explicit-return] never NaryMultiply
 
     @_TypeError_to_NotImplemented
     def __imul__(self: ArraySymbol, rhs: ArraySymbolLike) -> symbols.NaryMultiply:
@@ -1907,11 +1910,11 @@ class _ArraySymbolMixin(_SymbolMixin):
         elif exponent == 2:
             from dwave.optimization.symbols import Square  # avoid circular import
 
-            return Square(self)
+            return Square(self)  # ty: ignore[invalid-argument-type]
         else:
             from dwave.optimization.mathematical import multiply
 
-            return multiply(*([self] * exponent))
+            return multiply(*([self] * exponent))  # ty: ignore[invalid-explicit-return] not Nary
 
     @_TypeError_to_NotImplemented
     def __sub__(self, rhs: ArraySymbolLike) -> symbols.Subtract:
@@ -1938,7 +1941,7 @@ class _ArraySymbolMixin(_SymbolMixin):
         return divide(lhs, self)
 
     def all(
-        self,
+        self: ArraySymbol,
         *,
         axis: int | tuple[int, ...] | None = None,
         initial: _NoValueType | float | None = _NoValue,
@@ -1987,7 +1990,7 @@ class _ArraySymbolMixin(_SymbolMixin):
         return All(self, axis=axis, initial=_NoValue)
 
     def any(
-        self,
+        self: ArraySymbol,
         *,
         axis: int | tuple[int, ...] | None = None,
         initial: _NoValueType | float | None = _NoValue,
@@ -2036,7 +2039,7 @@ class _ArraySymbolMixin(_SymbolMixin):
 
         return Any(self, axis=axis, initial=_NoValue)
 
-    def copy(self) -> symbols.Copy:
+    def copy(self: ArraySymbol) -> symbols.Copy:
         """Create a duplicating symbol.
 
         Returns:
@@ -2098,7 +2101,7 @@ class _ArraySymbolMixin(_SymbolMixin):
     def info(self) -> ArrayInfo: ...
 
     def max(
-        self,
+        self: ArraySymbol,
         *,
         axis: int | tuple[int, ...] | None = None,
         initial: _NoValueType | float | None = _NoValue,
@@ -2149,7 +2152,7 @@ class _ArraySymbolMixin(_SymbolMixin):
         return Max(self, axis=axis, initial=initial)
 
     def min(
-        self,
+        self: ArraySymbol,
         *,
         axis: int | tuple[int, ...] | None = None,
         initial: _NoValueType | float | None = _NoValue,
@@ -2207,7 +2210,7 @@ class _ArraySymbolMixin(_SymbolMixin):
     def ndim(self) -> int: ...
 
     def prod(
-        self,
+        self: ArraySymbol,
         *,
         axis: int | tuple[int, ...] | None = None,
         initial: _NoValueType | float | None = _NoValue,
@@ -2329,7 +2332,7 @@ class _ArraySymbolMixin(_SymbolMixin):
 
         # Handle .reshape(0, 1) vs .reshape((0, 1))
         if len(shape) <= 1:
-            shape = shape[0]
+            shape = shape[0]  # ty: ignore[invalid-assignment]
 
         # If the given shape exactly matches self.shape() then we don't need
         # any sort of reshape. This doesn't handle the case where we're inferring
@@ -2341,12 +2344,12 @@ class _ArraySymbolMixin(_SymbolMixin):
             return self
 
         if not self.info().c_contiguous:
-            return Reshape(self.copy(), shape)
+            return Reshape(self.copy(), shape)  # ty: ignore[invalid-argument-type]
 
-        return Reshape(self, shape)
+        return Reshape(self, shape)  # ty: ignore[invalid-argument-type]
 
     def resize(
-        self,
+        self: ArraySymbol,
         shape: ShapeLike,
         fill_value: float | None = None,
     ) -> symbols.Resize:
@@ -2392,6 +2395,7 @@ class _ArraySymbolMixin(_SymbolMixin):
     @abc.abstractmethod
     def shape(self) -> tuple[int, ...]: ...
 
+    @typing.no_type_check
     def _states_from_zipfile(
         self, zf: zipfile.ZipFile, *, num_states: int, version: tuple[int, int]
     ):
@@ -2425,6 +2429,7 @@ class _ArraySymbolMixin(_SymbolMixin):
             for i, state in enumerate(states):
                 self.set_state(i, state)
 
+    @typing.no_type_check
     def _states_into_zipfile(
         self, zf: zipfile.ZipFile, *, num_states: int, version: tuple[int, int]
     ):
@@ -2457,7 +2462,7 @@ class _ArraySymbolMixin(_SymbolMixin):
                 np.save(f, states, allow_pickle=False)
 
     def sum(
-        self,
+        self: ArraySymbol,
         *,
         axis: int | tuple[int, ...] | None = None,
         initial: _NoValueType | float | None = _NoValue,
@@ -2583,7 +2588,7 @@ class _StatesMixin:
             raise NotImplementedError("appending states is not (yet) implemented")
 
         # Validate the header, and get the serialization version.
-        version, _ = self._model()._from_file_header(file)
+        version, _ = self._model()._from_file_header(file)  # ty: ignore[invalid-argument-type]
 
         with zipfile.ZipFile(file, mode="r") as zf:
             self._from_zipfile(zf, version=version)
@@ -2785,7 +2790,7 @@ class _StatesMixin:
         model = self._model()  # get a ref-counted model
 
         version, model_info = model._into_file_header(
-            file,
+            file,  # ty: ignore[invalid-argument-type] type annotation is lying
             version=version,
             max_num_states=self.size(),
             only_decision=False,
@@ -2849,7 +2854,7 @@ class _StatesMixin:
             # state will block. So we remove it before calling the hook.
             future: object = self._future
             self._future = None
-            result_hook: typing.Callable[[Model, object], None] = self._result_hook
+            result_hook: typing.Callable[[Model, object], None] = self._result_hook  # ty: ignore[invalid-assignment]
             self._result_hook = None
 
             result_hook(self._model(), future)
@@ -2861,6 +2866,9 @@ class _StatesMixin:
     @_future.setter
     @abc.abstractmethod
     def _result_hook(self, result_hook: typing.Callable[[Model, T], None] | None): ...
+
+    @abc.abstractmethod
+    def size(self) -> int: ...
 
     def to_file(self, **kwargs) -> io.BufferedRandom:
         """Serialize the states to a new file-like object.

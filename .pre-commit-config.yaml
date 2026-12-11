@@ -21,7 +21,6 @@ repos:
           ty check --config='src = {
             exclude = [
               "dwave/optimization/symbols/constants.pyi",
-              "dwave/optimization/_mixins.py",
               "tests/**/*.py"
             ]
           }'
