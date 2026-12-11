@@ -12,8 +12,14 @@
 //    See the License for the specific language governing permissions and
 //    limitations under the License.
 
+#include <algorithm>
 #include <array>
+#include <concepts>
+#include <iterator>
 #include <numeric>
+#include <ranges>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 #include <catch2/benchmark/catch_benchmark_all.hpp>
@@ -22,7 +28,10 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_all.hpp>
 
+#include "catch2/matchers/catch_matchers.hpp"
+#include "dwave-optimization/common.hpp"
 #include "dwave-optimization/iterators.hpp"
+#include "dwave-optimization/typing.hpp"
 
 using Catch::Matchers::RangeEquals;
 
@@ -397,10 +406,14 @@ TEST_CASE("BufferIterator") {
 
     GIVEN("An empty buffer with shape (0,)") {
         std::array<double, 0> buffer;
-        std::array<ssize_t, 3> shape{0};
-        std::array<ssize_t, 3> strides{0};
+        std::array<ssize_t, 1> shape{0};
+        std::array<ssize_t, 1> strides{0};
         auto it = BufferIterator<double>(buffer.data(), shape, strides);
         CHECK(it == std::default_sentinel);
+
+        CHECK_THAT(it.shape(), RangeEquals({0}));
+        CHECK_THAT(it.strides(), RangeEquals({0}));
+        CHECK_THAT(it.location(), RangeEquals({0}));
     }
 
     GIVEN("An empty buffer with shape (3, 0, 2)") {
@@ -409,6 +422,10 @@ TEST_CASE("BufferIterator") {
         std::array<ssize_t, 3> strides{0, 0, 0};
         auto it = BufferIterator<double>(buffer.data(), shape, strides);
         CHECK(it == std::default_sentinel);
+
+        CHECK_THAT(it.shape(), RangeEquals({3, 0, 2}));
+        CHECK_THAT(it.strides(), RangeEquals({0, 0, 0}));
+        CHECK_THAT(it.location(), RangeEquals({3, 0, 0}));  // it was moved to the end
     }
 
     GIVEN("A buffer of int32 each separated by 3 pad bytes") {

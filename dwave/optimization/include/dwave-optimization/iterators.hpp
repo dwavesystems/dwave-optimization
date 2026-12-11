@@ -18,12 +18,15 @@
 #include <cassert>
 #include <compare>
 #include <concepts>
+#include <cstddef>
 #include <cstdlib>
 #include <initializer_list>
+#include <iostream>
 #include <iterator>
 #include <memory>
 #include <ranges>
 #include <span>
+#include <type_traits>
 #include <utility>
 
 #include "dwave-optimization/common.hpp"  // for ssize_t
@@ -74,12 +77,20 @@ requires(
         ptr_(other.ptr_),
         format_(other.format_),
         ndim_(other.ndim_),
-        shape_(other.shape_),
-        strides_(other.strides_),
-        loc_(ndim_ > 0 ? std::make_unique_for_overwrite<ssize_t[]>(ndim_) : nullptr) {
+        old_shape_(other.old_shape_),
+        old_strides_(other.old_strides_),
+        old_loc_(ndim_ > 0 ? std::make_unique_for_overwrite<ssize_t[]>(ndim_) : nullptr),
+        shapeinfo_(other.shapeinfo_)
+
+    {
         assert(ndim_ >= 0);
         for (ssize_t axis = 0; axis < ndim_; ++axis) {
-            loc_[axis] = other.loc_[axis];
+            old_loc_[axis] = other.old_loc_[axis];
+        }
+
+        if (INLINE_NDIM_ < ndim_) [[unlikely]] {
+            shapeinfo_.heap_ = new ssize_t[3 * ndim_];
+            std::copy_n(other.shapeinfo_.heap_, 3 * ndim_, shapeinfo_.heap_);
         }
     }
 
@@ -88,9 +99,11 @@ requires(
         ptr_(std::exchange(other.ptr_, nullptr)),
         format_(std::exchange(other.format_, FormatCharacter::double_)),
         ndim_(std::exchange(other.ndim_, 0)),
-        shape_(std::exchange(other.shape_, nullptr)),
-        strides_(std::exchange(other.strides_, nullptr)),
-        loc_(std::move(other.loc_)) {}
+        old_shape_(std::exchange(other.old_shape_, nullptr)),
+        old_strides_(std::exchange(other.old_strides_, nullptr)),
+        old_loc_(std::move(other.old_loc_)),
+        shapeinfo_(std::move(other.shapeinfo_))  // OK because we leave behind ndim_ = 0
+    {}
 
     /// Construct a `BufferIterator` from a pointer, shape, and strides.
     ///
@@ -101,17 +114,32 @@ requires(
         ptr_(ptr),
         format_(format_of<From>()),
         ndim_(ndim),
-        shape_(shape),
-        strides_(strides),
-        loc_(ndim_ > 0 ? std::make_unique<ssize_t[]>(ndim_) : nullptr) {
+        old_shape_(shape),
+        old_strides_(strides),
+        old_loc_(ndim_ > 0 ? std::make_unique<ssize_t[]>(ndim_) : nullptr) {
         assert(ndim_ >= 0);
 
         // there is an edge case where if the shape contains any zeros we want our
         // loc to point to the end because we're an empty iterator
         for (ssize_t axis = 0; axis < ndim_; ++axis) {
-            if (shape_[axis] == 0) {
-                loc_[0] = shape_[0];
+            if (old_shape_[axis] == 0) {
+                old_loc_[0] = old_shape_[0];
                 break;
+            }
+        }
+
+        if (ndim_ <= INLINE_NDIM_) [[likely]] {
+            for (ssize_t axis = 0; axis < ndim_; ++axis) {
+                shapeinfo_.inline_[axis] = shape[axis];
+                shapeinfo_.inline_[axis + INLINE_NDIM_] = strides[axis];
+                shapeinfo_.inline_[axis + 2 * INLINE_NDIM_] = 0;
+            }
+        } else {
+            shapeinfo_.heap_ = new ssize_t[3 * ndim_];
+            for (ssize_t axis = 0; axis < ndim_; ++axis) {
+                shapeinfo_.heap_[axis] = shape[axis];
+                shapeinfo_.heap_[axis + ndim_] = strides[axis];
+                shapeinfo_.heap_[axis + 2 * ndim_] = 0;
             }
         }
     }
@@ -122,18 +150,28 @@ requires(
         ptr_(ptr),
         format_(format_of<T>()),
         ndim_(ndim),
-        shape_(shape),
-        strides_(strides),
-        loc_(ndim_ > 0 ? std::make_unique<ssize_t[]>(ndim_) : nullptr) {
+        old_shape_(shape),
+        old_strides_(strides),
+        old_loc_(ndim_ > 0 ? std::make_unique<ssize_t[]>(ndim_) : nullptr) {
         assert(ndim_ >= 0);
 
         // there is an edge case where if the shape contains any zeros we want our
         // loc to point to the end because we're an empty iterator
         for (ssize_t axis = 0; axis < ndim_; ++axis) {
-            if (shape_[axis] == 0) {
-                loc_[0] = shape_[0];
+            if (old_shape_[axis] == 0) {
+                old_loc_[0] = old_shape_[0];
                 break;
             }
+        }
+
+        if (ndim_ <= INLINE_NDIM_) [[likely]] {
+            for (ssize_t axis = 0; axis < ndim_; ++axis) {
+                shapeinfo_.inline_[axis] = shape[axis];
+                shapeinfo_.inline_[axis + INLINE_NDIM_] = strides[axis];
+                shapeinfo_.inline_[axis + 2 * INLINE_NDIM_] = 0;
+            }
+        } else {
+            assert(false and "not yet implemented");
         }
     }
 
@@ -149,21 +187,27 @@ requires(
     /// Copy assigment
     BufferIterator& operator=(const BufferIterator& other) noexcept {
         if (ndim_ == other.ndim_) {
-            // we don't need to reallocate our loc_, we'll overwrite it shortly
+            // we don't need to reallocate our old_loc_, we'll overwrite it shortly
         } else if (other.ndim_ == 0) {
-            loc_ = nullptr;
+            old_loc_ = nullptr;
         } else {
-            loc_ = std::make_unique_for_overwrite<ssize_t[]>(other.ndim_);
+            old_loc_ = std::make_unique_for_overwrite<ssize_t[]>(other.ndim_);
         }
         for (ssize_t axis = 0; axis < other.ndim_; ++axis) {
-            loc_[axis] = other.loc_[axis];
+            old_loc_[axis] = other.old_loc_[axis];
         }
 
         ptr_ = other.ptr_;
         format_ = other.format_;
         ndim_ = other.ndim_;
-        shape_ = other.shape_;
-        strides_ = other.strides_;
+        old_shape_ = other.old_shape_;
+        old_strides_ = other.old_strides_;
+
+        if (ndim_ <= INLINE_NDIM_) [[likely]] {
+            shapeinfo_ = other.shapeinfo_;
+        } else {
+            assert(false and "not yet implemented");
+        }
 
         return *this;
     }
@@ -173,14 +217,20 @@ requires(
         ptr_ = std::exchange(other.ptr_, nullptr);
         format_ = std::exchange(other.format_, FormatCharacter::double_);
         ndim_ = std::exchange(other.ndim_, 0);
-        shape_ = std::exchange(other.shape_, nullptr);
-        strides_ = std::exchange(other.strides_, nullptr);
-        loc_ = std::move(other.loc_);
+        old_shape_ = std::exchange(other.old_shape_, nullptr);
+        old_strides_ = std::exchange(other.old_strides_, nullptr);
+        old_loc_ = std::move(other.old_loc_);
+        shapeinfo_ = std::move(other.shapeinfo_);  // because other.ndim_ is now 0, this is OK
+
         return *this;
     }
 
     /// Destructor
-    ~BufferIterator() = default;
+    ~BufferIterator() noexcept {
+        if (INLINE_NDIM_ < ndim_) [[unlikely]] {
+            delete[] shapeinfo_.heap_;
+        }
+    };
 
     /// Dereference the iterator. When `To` matches `From` this can return
     /// a reference, otherwise it returns a value.
@@ -195,13 +245,13 @@ requires(
     reference operator[](difference_type index) const noexcept
         requires(std::same_as<const To, const From>) {
         From* ptr = ptr_;
-        increment_impl_<false>(index, &ptr, loc_.get());
+        increment_impl_<false>(index, &ptr, old_loc_.get());
         return *ptr;
     }
     value_type operator[](difference_type index) const noexcept
         requires(not std::same_as<const To, const From>) {
         From* ptr = ptr_;
-        increment_impl_<false>(index, &ptr, loc_.get());
+        increment_impl_<false>(index, &ptr, old_loc_.get());
         return value_(ptr);
     }
 
@@ -227,7 +277,7 @@ requires(
 
     /// Increment the iterator by `rhs` steps.
     BufferIterator& operator+=(difference_type rhs) {
-        increment_impl_<true>(rhs, &ptr_, loc_.get());
+        increment_impl_<true>(rhs, &ptr_, old_loc_.get());
         return *this;
     }
 
@@ -250,18 +300,18 @@ requires(
         // Check that lhs and rhs are consistent with each other.
         assert(
             std::ranges::equal(
-                std::span(lhs.shape_, lhs.ndim_), std::span(rhs.shape_, rhs.ndim_)
+                std::span(lhs.old_shape_, lhs.ndim_), std::span(rhs.old_shape_, rhs.ndim_)
             ) &&
             "lhs must be reachable from rhs but lhs and rhs do not have the same shape"
         );
         assert(
             std::ranges::equal(
-                std::span(lhs.strides_, lhs.ndim_), std::span(rhs.strides_, rhs.ndim_)
+                std::span(lhs.old_strides_, lhs.ndim_), std::span(rhs.old_strides_, rhs.ndim_)
             ) &&
             "lhs must be reachable from rhs but lhs and rhs do not have the same strides"
         );
         for (ssize_t axis = 0; axis < lhs.ndim_; ++axis) {
-            if (lhs.loc_[axis] != rhs.loc_[axis]) return false;
+            if (lhs.old_loc_[axis] != rhs.old_loc_[axis]) return false;
         }
         assert(lhs.ptr_ == rhs.ptr_ && "lhs must be reachable from rhs but lhs and rhs");
         return true;
@@ -270,8 +320,8 @@ requires(
     /// Equality comparison between the iterator and the default sentinel
     friend bool operator==(const BufferIterator& lhs, std::default_sentinel_t) {
         if (lhs.ndim_ <= 0) return true;
-        assert(lhs.shape_[0] >= 0 && "only defined for non-dynamic shapes");
-        return lhs.loc_[0] >= lhs.shape_[0];
+        assert(lhs.old_shape_[0] >= 0 && "only defined for non-dynamic shapes");
+        return lhs.old_loc_[0] >= lhs.old_shape_[0];
     }
 
     /// Three-way comparison between two iterators.
@@ -279,19 +329,20 @@ requires(
         // Check that lhs and rhs are consistent with each other.
         assert(
             std::ranges::equal(
-                std::span(lhs.shape_, lhs.ndim_), std::span(rhs.shape_, rhs.ndim_)
+                std::span(lhs.old_shape_, lhs.ndim_), std::span(rhs.old_shape_, rhs.ndim_)
             ) &&
             "lhs must be reachable from rhs but lhs and rhs do not have the same shape"
         );
         assert(
             std::ranges::equal(
-                std::span(lhs.strides_, lhs.ndim_), std::span(rhs.strides_, rhs.ndim_)
+                std::span(lhs.old_strides_, lhs.ndim_), std::span(rhs.old_strides_, rhs.ndim_)
             ) &&
             "lhs must be reachable from rhs but lhs and rhs do not have the same strides"
         );
 
         for (ssize_t axis = 0; axis < lhs.ndim_; ++axis) {
-            if (lhs.loc_[axis] != rhs.loc_[axis]) return lhs.loc_[axis] <=> rhs.loc_[axis];
+            if (lhs.old_loc_[axis] != rhs.old_loc_[axis])
+                return lhs.old_loc_[axis] <=> rhs.old_loc_[axis];
         }
         return std::strong_ordering::equal;
     }
@@ -326,13 +377,13 @@ requires(
         // Check that lhs and rhs are consistent with each other.
         assert(
             std::ranges::equal(
-                std::span(lhs.shape_, lhs.ndim_), std::span(rhs.shape_, rhs.ndim_)
+                std::span(lhs.old_shape_, lhs.ndim_), std::span(rhs.old_shape_, rhs.ndim_)
             ) &&
             "lhs must be reachable from rhs but lhs and rhs do not have the same shape"
         );
         assert(
             std::ranges::equal(
-                std::span(lhs.strides_, lhs.ndim_), std::span(rhs.strides_, rhs.ndim_)
+                std::span(lhs.old_strides_, lhs.ndim_), std::span(rhs.old_strides_, rhs.ndim_)
             ) &&
             "lhs must be reachable from rhs but lhs and rhs do not have the same strides"
         );
@@ -341,8 +392,8 @@ requires(
         difference_type difference = 0;
         difference_type step = 1;
         for (ssize_t axis = lhs.ndim_ - 1; axis >= 0; --axis) {
-            difference += (lhs.loc_[axis] - rhs.loc_[axis]) * step;
-            step *= lhs.shape_[axis];
+            difference += (lhs.old_loc_[axis] - rhs.old_loc_[axis]) * step;
+            step *= lhs.old_shape_[axis];
         }
 
         return difference;
@@ -355,10 +406,10 @@ requires(
         difference_type difference = 0;
         difference_type step = 1;
         for (ssize_t axis = rhs.ndim_ - 1; axis > 0; --axis) {
-            difference -= rhs.loc_[axis] * step;
-            step *= rhs.shape_[axis];
+            difference -= rhs.old_loc_[axis] * step;
+            step *= rhs.old_shape_[axis];
         }
-        difference += (rhs.shape_[0] - rhs.loc_[0]) * step;
+        difference += (rhs.old_shape_[0] - rhs.old_loc_[0]) * step;
 
         return difference;
     }
@@ -367,10 +418,14 @@ requires(
         return -(std::default_sentinel - lhs);
     }
 
+    std::span<const ssize_t> shape() const { return std::span<const ssize_t>(shape_(), ndim_); }
+
+    std::span<const ssize_t> strides() const { return std::span<const ssize_t>(strides_(), ndim_); }
+
     /// Return the location in the shaped array that the iterator currently
     /// points to.
     std::span<const ssize_t> location() const {
-        return std::span<const ssize_t>(loc_.get(), ndim_);
+        return std::span<const ssize_t>(old_loc_.get(), ndim_);
     }
 
  private:
@@ -383,12 +438,12 @@ requires(
             // Make sure the new loc is in range, otherwise this function is undefined!
             assert([&]() {
                 if (axis == 0) return true;  // we allow out of bounds on axis 0
-                ssize_t new_loc = loc_[axis] + multi_increment[axis];
-                return 0 <= new_loc and new_loc < shape_[axis];
+                ssize_t new_loc = old_loc_[axis] + multi_increment[axis];
+                return 0 <= new_loc and new_loc < old_shape_[axis];
             }());
 
-            offset += strides_[axis] * multi_increment[axis];
-            loc_[axis] += multi_increment[axis];
+            offset += old_strides_[axis] * multi_increment[axis];
+            old_loc_[axis] += multi_increment[axis];
         }
 
         using ptr_type = std::conditional<std::is_const<From>::value, const char*, char*>::type;
@@ -432,41 +487,65 @@ requires(
             // otherwise the location must be nonnegative and strictly less
             // than the size in that dimension.
             assert(0 <= loc[axis]);
-            assert(axis == 0 || loc[axis] < shape_[axis]);
+            assert(axis == 0 || loc[axis] < old_shape_[axis]);
 
             // if we're partway through the axis, we shift to
             // the beginning by adding the number of steps to the total
             // that we want to go, and updating the offset accordingly
             if (loc[axis]) {
                 qr.quot += loc[axis];
-                offset -= loc[axis] * strides_[axis];
+                offset -= loc[axis] * old_strides_[axis];
                 // loc[axis] = 0;  // overwritten later, so skip resetting the loc
             }
 
             // now, the number of steps might be more than our axis
             // can support, so we do a div
-            qr = std::div(qr.quot, shape_[axis]);
+            qr = std::div(qr.quot, old_shape_[axis]);
 
             // adjust so that the remainder is positive
             if (qr.rem < 0) {
                 qr.quot -= 1;
-                qr.rem += shape_[axis];
+                qr.rem += old_shape_[axis];
             }
 
             // finally adjust our location and offset
             if constexpr (UpdateLoc) loc[axis] = qr.rem;
-            offset += qr.rem * strides_[axis];
+            offset += qr.rem * old_strides_[axis];
             // qr.rem = 0;  // overwritten later, so skip resetting the .rem
 
             // if there's nothing left to do then exit early
             if (qr.quot == 0) break;
         }
 
-        offset += qr.quot * strides_[0];
+        offset += qr.quot * old_strides_[0];
         if constexpr (UpdateLoc) loc[0] += qr.quot;
 
         using ptr_type = std::conditional<std::is_const<From>::value, const char*, char*>::type;
         *ptr = reinterpret_cast<From*>(reinterpret_cast<ptr_type>(*ptr) + offset);
+    }
+
+    const ssize_t* loc_() const {
+        if (ndim_ <= INLINE_NDIM_) {
+            return shapeinfo_.inline_ + 2 * INLINE_NDIM_;
+        } else {
+            return shapeinfo_.heap_ + 2 * ndim_;
+        }
+    }
+
+    const ssize_t* shape_() const {
+        if (ndim_ <= INLINE_NDIM_) {
+            return shapeinfo_.inline_;
+        } else {
+            return shapeinfo_.heap_;
+        }
+    }
+
+    const ssize_t* strides_() const {
+        if (ndim_ <= INLINE_NDIM_) {
+            return shapeinfo_.inline_ + INLINE_NDIM_;
+        } else {
+            return shapeinfo_.heap_ + ndim_;
+        }
     }
 
     /// Return the current value at the pointer as a copy.
@@ -505,10 +584,17 @@ requires(
     FormatCharacter format_ = FormatCharacter::double_;
 
     ssize_t ndim_ = 0;
-    const ssize_t* shape_ = nullptr;
-    const ssize_t* strides_ = nullptr;
+    const ssize_t* old_shape_ = nullptr;
+    const ssize_t* old_strides_ = nullptr;
 
-    std::unique_ptr<ssize_t[]> loc_ = nullptr;
+    std::unique_ptr<ssize_t[]> old_loc_ = nullptr;
+
+    static constexpr ssize_t INLINE_NDIM_ = 2;
+
+    union {
+        ssize_t inline_[INLINE_NDIM_ * 3];
+        ssize_t* heap_;
+    } shapeinfo_;
 };
 
 }  // namespace dwave::optimization
