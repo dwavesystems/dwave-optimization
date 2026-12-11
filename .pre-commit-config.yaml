@@ -20,7 +20,6 @@ repos:
         entry: |
           ty check --config='src = {
             exclude = [
-              "dwave/optimization/symbols/constants.pyi",
               "tests/**/*.py"
             ]
           }'
