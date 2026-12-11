@@ -1051,7 +1051,8 @@ def flow_shop_scheduling(processing_times: numpy.typing.ArrayLike) -> Model:
 
 if typing.TYPE_CHECKING:
     # We return a `Model` from `job_shop_scheduling` but we annotate it with
-    # some additional methods. To help the type checkers we swap
+    # some additional methods. To help the type checkers we tell (lie to) them
+    # that we return a different class.
     class _JSSModel(Model):
         def get_end_times(self, state_index: int): ...
         def get_global_task_ordering(self, state_index: int): ...
