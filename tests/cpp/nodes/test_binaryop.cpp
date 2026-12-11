@@ -482,6 +482,18 @@ TEMPLATE_TEST_CASE(
         CHECK_THAT(a_ptr->predecessors(), RangeEquals({x_ptr, z_ptr}));
         CHECK_THAT(a_ptr->operands(), RangeEquals({x_ptr, z_ptr}));
     }
+
+    SECTION("Deep SizeInfo") {
+        // Two independent chains of ops that ultimately derive from the same dynamic array
+        int depth = 200;
+        auto* set_ptr = graph.emplace_node<SetNode>(5);
+        ArrayNode* last0 = static_cast<ArrayNode*>(set_ptr);
+        ArrayNode* last1 = static_cast<ArrayNode*>(set_ptr);
+        for (int i = 0; i < depth; ++i) {
+            last0 = graph.emplace_node<BinaryOpNode<TestType>>(last0, last1);
+            last1 = graph.emplace_node<BinaryOpNode<TestType>>(last1, last0);
+        }
+    }
 }
 
 TEST_CASE("BinaryOpNode - LessEqualNode") {
