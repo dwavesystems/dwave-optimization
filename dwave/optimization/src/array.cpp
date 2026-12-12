@@ -59,8 +59,8 @@ bool SizeInfo::operator==(const SizeInfo& other) const {
 SizeInfo SizeInfo::substitute(ssize_t max_depth) const {
     if (this->array_ptr == nullptr) {
         assert(
-            this->min.has_value() && this->max.has_value() &&
-            this->min.value() == this->max.value() &&
+            this->min.has_value() and this->max.has_value() and
+            this->min.value() == this->max.value() and
             "SizeInfo should either have an associated array or have its min and max be equal"
         );
         return *this;
@@ -68,51 +68,55 @@ SizeInfo SizeInfo::substitute(ssize_t max_depth) const {
 
     if (max_depth <= 0) return *this;
 
-    SizeInfo sizeinfo = this->array_ptr->sizeinfo();
-
-    // Check if substitution will do nothing, and return if so
-    constexpr ssize_t MAX = std::numeric_limits<ssize_t>::max();
-    if (this->array_ptr == sizeinfo.array_ptr && sizeinfo.multiplier == 1 && sizeinfo.offset == 0 &&
-        this->min.value_or(-MAX) >= sizeinfo.min.value_or(MAX) &&
-        this->max.value_or(MAX) <= sizeinfo.max.value_or(-MAX)) {
-        return *this;
-    }
-
-    sizeinfo.multiplier *= this->multiplier;
-    assert((this->multiplier * sizeinfo.offset).denominator() == 1);
-    sizeinfo.offset = static_cast<ssize_t>(this->multiplier * sizeinfo.offset);
-    sizeinfo.offset += this->offset;
-
-    if (sizeinfo.min) {
-        sizeinfo.min =
-            std::max<ssize_t>(0, (*sizeinfo.min * this->multiplier + this->offset).ceil());
-        if (this->min) {
-            sizeinfo.min = std::max<ssize_t>(*sizeinfo.min, *this->min);
+    // Recursively iterate up to the max_depth
+    SizeInfo current = *this;
+    for (ssize_t depth = 0; depth < max_depth; ++depth) {
+        // Check if substitution will do nothing, and return if so
+        constexpr ssize_t MAX = std::numeric_limits<ssize_t>::max();
+        const SizeInfo& parent = current.array_ptr->sizeinfo();
+        if (current.array_ptr == parent.array_ptr and parent.multiplier == 1 and
+            parent.offset == 0 and current.min.value_or(-MAX) >= parent.min.value_or(MAX) and
+            current.max.value_or(MAX) <= parent.max.value_or(-MAX)) {
+            return current;
         }
-    } else if (this->min) {
-        sizeinfo.min = this->min;
-    }
 
-    if (sizeinfo.max) {
-        sizeinfo.max =
-            std::max<ssize_t>(0, (*sizeinfo.max * this->multiplier + this->offset).ceil());
-        if (this->max) {
-            sizeinfo.max = std::min<ssize_t>(*sizeinfo.max, *this->max);
+        SizeInfo next = current.array_ptr->sizeinfo();
+
+        next.multiplier *= current.multiplier;
+        assert((current.multiplier * next.offset).denominator() == 1);
+        next.offset = static_cast<ssize_t>(current.multiplier * next.offset);
+        next.offset += current.offset;
+
+        if (next.min) {
+            next.min =
+                std::max<ssize_t>(0, (*next.min * current.multiplier + current.offset).ceil());
+            if (current.min) {
+                next.min = std::max<ssize_t>(*next.min, *current.min);
+            }
+        } else if (current.min) {
+            next.min = current.min;
         }
-    } else if (this->max) {
-        sizeinfo.max = this->max;
+
+        if (next.max) {
+            next.max =
+                std::max<ssize_t>(0, (*next.max * current.multiplier + current.offset).ceil());
+            if (current.max) {
+                next.max = std::min<ssize_t>(*next.max, *current.max);
+            }
+        } else if (current.max) {
+            next.max = current.max;
+        }
+
+        // Adjust the minimum based on the offset
+        if (next.min and next.max and next.min == next.max) {
+            next.offset = *next.min;
+            next.multiplier = 0;
+        }
+
+        std::swap(current, next);
     }
 
-    // Adjust the minimum based on the offset
-    if (sizeinfo.min && sizeinfo.max && sizeinfo.min == sizeinfo.max) {
-        sizeinfo.offset = *sizeinfo.min;
-        sizeinfo.multiplier = 0;
-    }
-
-    // in the future we can/should do an iterative rather than recurisive
-    // version
-    if (max_depth > 1) return sizeinfo.substitute(max_depth - 1);
-    return sizeinfo;
+    return current;
 }
 
 std::ostream& operator<<(std::ostream& os, const SizeInfo& sizeinfo) {
