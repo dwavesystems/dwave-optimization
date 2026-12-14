@@ -214,7 +214,9 @@ class BinaryOpNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, BinaryOpNo
             // of this node, we do not need to check `lhs_ptr->shape()` against
             // `rhs_ptr->shape()` since `broadcast_shapes()` has certified that we
             // can broadcast safely.
-        } else if (lhs_ptr->sizeinfo().substitute(100) != rhs_ptr->sizeinfo().substitute(100)) {
+        } else if (
+            lhs_ptr->sizeinfo().substitute_fully() != rhs_ptr->sizeinfo().substitute_fully()
+        ) {
             throw std::invalid_argument("arrays must have the same size or one must be a scalar");
         } else if (
             lhs_ptr->shape().size() != rhs_ptr->shape().size() or
@@ -231,14 +233,16 @@ class BinaryOpNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, BinaryOpNo
         }
 
         if (lhs_ptr->dynamic() and rhs_ptr->dynamic()) {
-            assert(lhs_ptr->sizeinfo() == rhs_ptr->sizeinfo());
-            return lhs_ptr->sizeinfo();
+            assert(
+                lhs_ptr->sizeinfo().substitute_fully() == rhs_ptr->sizeinfo().substitute_fully()
+            );
+            return SizeInfo(lhs_ptr).substitute(1, true);
         } else if (lhs_ptr->dynamic()) {
             assert(rhs_ptr->size() == 1);
-            return lhs_ptr->sizeinfo();
+            return SizeInfo(lhs_ptr).substitute(1, true);
         } else if (rhs_ptr->dynamic()) {
             assert(lhs_ptr->size() == 1);
-            return rhs_ptr->sizeinfo();
+            return SizeInfo(rhs_ptr).substitute(1, true);
         }
 
         // not possible for us to be dynamic and none of our predecessors to be
@@ -255,7 +259,7 @@ class BinaryOpNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, BinaryOpNo
     const interval<double> domain_;  // the range of possible output values
     const bool integral_;            // whether the node will always output integral values
 
-    const SizeInfo sizeinfo_;
+    SizeInfo sizeinfo_;
 };
 
 // We follow NumPy naming convention rather than C++ to distinguish between

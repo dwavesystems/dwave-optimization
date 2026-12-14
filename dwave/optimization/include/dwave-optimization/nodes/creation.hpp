@@ -138,7 +138,8 @@ class ARangeNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, ARangeNode>>
     array_or_int step_;
 
     const std::pair<double, double> values_minmax_;
-    const SizeInfo sizeinfo_;
+    SizeInfo sizeinfo_;
+    const bool one_predecessor_is_stop_is_sizenode_;
 };
 
 }  // namespace dwave::optimization

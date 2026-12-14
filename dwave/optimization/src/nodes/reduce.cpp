@@ -793,7 +793,7 @@ SizeInfo reducenode_calculate_sizeinfo(
     if (array_ptr->size() == 0) return SizeInfo(node_ptr);
 
     // Node size is derived from its predecessor's size.
-    return array_ptr->sizeinfo() / product(keep_axes(array_ptr->shape(), axes));
+    return SizeInfo(array_ptr).substitute(1, true) / product(keep_axes(array_ptr->shape(), axes));
 }
 }  // namespace
 
@@ -1097,6 +1097,7 @@ void ReduceNode<BinaryOp>::replace_predecessor_(ssize_t index, Node* node_ptr) {
 
     assert(index == 0);
     array_ptr_ = array_ptr;
+    sizeinfo_ = reducenode_calculate_sizeinfo(this, array_ptr_, axes_);
 }
 
 template <class BinaryOp>

@@ -58,7 +58,7 @@ AccumulateZipNode::AccumulateZipNode(
     expression_ptr_(std::move(expression_ptr)),
     initial_(initial),
     operands_(operands),
-    sizeinfo_(operands.empty() ? SizeInfo(0) : operands_[0]->sizeinfo()) {
+    sizeinfo_(operands.empty() ? SizeInfo(0) : SizeInfo(operands[0]).substitute(1, true)) {
     check(*expression_ptr_, operands, initial_);
 
     if (std::holds_alternative<ArrayNode*>(initial_)) {
@@ -361,6 +361,9 @@ void AccumulateZipNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
     assert(0 <= index and static_cast<size_t>(index) < operands_.size());
     operands_[index] = dynamic_cast<ArrayNode*>(node_ptr);
     assert(operands_[index] != nullptr);
+    if (index == 0) {
+        sizeinfo_ = SizeInfo(operands_[0]).substitute(1, true);
+    }
 }
 
 void AccumulateZipNode::revert(State& state) const {

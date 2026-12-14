@@ -126,7 +126,7 @@ class ReduceNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, ReduceNode<B
     // as whether we're integral or not.
     const ValuesInfo values_info_;
 
-    const SizeInfo sizeinfo_;
+    SizeInfo sizeinfo_;
 
     // During propagation, we need to take a predecessor's `update` and apply
     // it to the correct `index` in the ReduceNode buffer. This method

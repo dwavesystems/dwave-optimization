@@ -291,5 +291,27 @@ TEST_CASE("SoftMaxNode") {
         auto state = graph.initialize_state();
         CHECK_THAT(softmax_ptr->view(state)[0], WithinRel(0.03205860328008499, 1e-9));
     }
+
+    SECTION("Predecessor replacement with dynamic size") {
+        auto graph = Graph();
+
+        auto* x0_ptr = graph.emplace_node<DynamicArrayTestingNode>(
+            std::initializer_list<ssize_t>{-1}, -10.0, 10.0, false, 0, 4
+        );
+        auto* x1_ptr = graph.emplace_node<DynamicArrayTestingNode>(
+            std::initializer_list<ssize_t>{-1}, -10.0, 10.0, false, 0, 4
+        );
+
+        auto* softmax_ptr = graph.emplace_node<SoftMaxNode>(x0_ptr);
+
+        x1_ptr->take_successors(*x0_ptr);
+
+        CHECK_THAT(softmax_ptr->predecessors(), RangeEquals({x1_ptr}));
+
+        THEN("SizeInfo is still valid") {
+            // The size of softmax_ptr is the size of the predecessor
+            CHECK(softmax_ptr->sizeinfo() == x1_ptr->sizeinfo());
+        }
+    }
 }
 }  // namespace dwave::optimization

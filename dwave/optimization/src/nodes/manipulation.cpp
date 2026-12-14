@@ -945,7 +945,7 @@ ReshapeNode::ReshapeNode(ArrayNode* node_ptr, std::vector<ssize_t>&& shape) :
     ArrayOutputMixin(infer_reshape(node_ptr, std::move(shape))),
     array_ptr_(node_ptr),
     values_info_(array_ptr_),
-    sizeinfo_(array_ptr_->sizeinfo()) {
+    sizeinfo_(SizeInfo(array_ptr_).substitute(1, true)) {
     // Don't (yet) support non-contiguous predecessors.
     // In some cases with non-contiguous predecessors we need to make a copy.
     // See https://github.com/dwavesystems/dwave-optimization/issues/16
@@ -1046,6 +1046,7 @@ void ReshapeNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
 
     assert(index == 0);
     array_ptr_ = array_ptr;
+    sizeinfo_ = SizeInfo(array_ptr_).substitute(1, true);
 }
 
 void ReshapeNode::revert(State& state) const {
@@ -1184,7 +1185,7 @@ RollNode::RollNode(ArrayNode* array_ptr, std::vector<ssize_t> shift, std::vector
     shift_(std::move(shift)),
     axis_(std::move(axis)),
     values_info_(array_ptr),
-    sizeinfo_(array_ptr_->sizeinfo()) {
+    sizeinfo_(SizeInfo(array_ptr_).substitute(1, true)) {
     // we moved the argument shift so let's get it back as a reference
     std::vector<ssize_t>& shift_ref = std::get<std::vector<ssize_t>>(shift_);
 
@@ -1219,7 +1220,7 @@ RollNode::RollNode(ArrayNode* array_ptr, ArrayNode* shift_ptr, std::vector<ssize
     shift_(shift_ptr),
     axis_(std::move(axis)),
     values_info_(array_ptr),
-    sizeinfo_(array_ptr_->sizeinfo()) {
+    sizeinfo_(SizeInfo(array_ptr_).substitute(1, true)) {
     if (shift_ptr->dynamic()) throw std::invalid_argument("shift may not be dynamic");
     if (shift_ptr->ndim() >= 2) throw std::invalid_argument("shift must be 0 or 1 dimensional");
 
@@ -1391,6 +1392,7 @@ void RollNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
     if (index == 0) {
         assert(std::ranges::equal(array_ptr_->shape(), array_ptr->shape()));
         array_ptr_ = array_ptr;
+        sizeinfo_ = SizeInfo(array_ptr_).substitute(1, true);
     } else {
         assert(index == 1);
         assert(std::holds_alternative<const Array*>(shift_));
@@ -1606,7 +1608,7 @@ TransposeNode::TransposeNode(ArrayNode* array_ptr) :
     array_indices_per_stride_(array_indices_per_stride_helper(array_ptr->shape(), ndim_)),
     contiguous_(is_contiguous(ndim_, shape_.get(), strides_.get())),
     values_info_(array_ptr),
-    sizeinfo_(array_ptr_->sizeinfo()) {
+    sizeinfo_(SizeInfo(array_ptr_).substitute(1, true)) {
     add_predecessor_(array_ptr);
 }
 
@@ -1760,6 +1762,7 @@ void TransposeNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
 
     assert(index == 0);
     array_ptr_ = array_ptr;
+    sizeinfo_ = SizeInfo(array_ptr_).substitute(1, true);
 }
 
 }  // namespace dwave::optimization

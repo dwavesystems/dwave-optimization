@@ -57,7 +57,7 @@ ArgSortNode::ArgSortNode(ArrayNode* arr_ptr) :
             arr_ptr_->sizeinfo().max.value_or(std::numeric_limits<ssize_t>::max()) - 1
         )
     ),
-    sizeinfo_(arr_ptr_->sizeinfo()) {
+    sizeinfo_(SizeInfo(arr_ptr_).substitute(1, true)) {
     add_predecessor_(arr_ptr);
 }
 
@@ -146,6 +146,7 @@ void ArgSortNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
 
     assert(index == 0);
     arr_ptr_ = array_ptr;
+    sizeinfo_ = SizeInfo(arr_ptr_).substitute(1, true);
 }
 
 void ArgSortNode::revert(State& state) const {

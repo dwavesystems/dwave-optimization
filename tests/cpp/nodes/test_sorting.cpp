@@ -226,6 +226,24 @@ TEST_CASE("ArgSortNode") {
         auto state = graph.initialize_state();
         CHECK_THAT(argsort_ptr->view(state), RangeEquals({3, 2, 1, 0}));
     }
+
+    SECTION("Predecessor replacement with dynamic size") {
+        auto graph = Graph();
+
+        auto* x0_ptr = graph.emplace_node<ListNode>(4, 0, 4);
+        auto* x1_ptr = graph.emplace_node<ListNode>(4, 0, 4);
+
+        auto* argsort_ptr = graph.emplace_node<ArgSortNode>(x0_ptr);
+
+        x1_ptr->take_successors(*x0_ptr);
+
+        CHECK_THAT(argsort_ptr->predecessors(), RangeEquals({x1_ptr}));
+
+        THEN("SizeInfo is still valid") {
+            // The size of argsort_ptr is the size of the predecessor
+            CHECK(argsort_ptr->sizeinfo() == x1_ptr->sizeinfo());
+        }
+    }
 }
 
 }  // namespace dwave::optimization

@@ -169,6 +169,8 @@ void ExtractNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
     if (index == 0) {
         condition_ptr_ = dynamic_cast<ArrayNode*>(node_ptr);
         assert(condition_ptr_ != nullptr);
+        // Could update sizeinfo_ - instead, we'll assert it would stay the same
+        assert(condition_ptr_->sizeinfo().max == sizeinfo_.max);
     } else {
         assert(index == 1);
         arr_ptr_ = dynamic_cast<ArrayNode*>(node_ptr);
@@ -277,7 +279,7 @@ SizeInfo wherenode_calculate_sizeinfo(const Array* node_ptr, const Array* condit
     if (condition_ptr->size() == 1) return SizeInfo(node_ptr);
 
     // all three predecessor arrays should be the same (dynamic) size
-    return condition_ptr->sizeinfo();
+    return SizeInfo(condition_ptr).substitute(1, true);
 }
 }  // namespace
 
@@ -295,9 +297,9 @@ WhereNode::WhereNode(ArrayNode* condition_ptr, ArrayNode* x_ptr, ArrayNode* y_pt
     // Otherwise, we need all to be the same shape and size
     if (condition_ptr_->size() != 1) {
         same_shape(condition_ptr_, x_ptr_);  // x/y have already been checked
-        SizeInfo cond_size = condition_ptr_->sizeinfo().substitute(100);
-        if (cond_size != x_ptr_->sizeinfo().substitute(100) ||
-            cond_size != y_ptr->sizeinfo().substitute(100)) {
+        SizeInfo cond_size = condition_ptr_->sizeinfo().substitute_fully();
+        if (cond_size != x_ptr_->sizeinfo().substitute_fully() or
+            cond_size != y_ptr_->sizeinfo().substitute_fully()) {
             throw std::invalid_argument(
                 "If condition is not of size 1, condition, x and y must all be the same size"
             );
@@ -414,6 +416,7 @@ void WhereNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
     if (index == 0) {
         condition_ptr_ = dynamic_cast<ArrayNode*>(node_ptr);
         assert(condition_ptr_ != nullptr);
+        sizeinfo_ = wherenode_calculate_sizeinfo(this, condition_ptr_);
     } else if (index == 1) {
         x_ptr_ = dynamic_cast<ArrayNode*>(node_ptr);
         assert(x_ptr_ != nullptr);

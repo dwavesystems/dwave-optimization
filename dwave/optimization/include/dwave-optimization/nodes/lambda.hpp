@@ -124,7 +124,7 @@ class AccumulateZipNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, Accum
     array_or_double initial_;
     std::vector<ArrayNode*> operands_;
 
-    const SizeInfo sizeinfo_;
+    SizeInfo sizeinfo_;
 };
 
 class NaryExpressionOpNode

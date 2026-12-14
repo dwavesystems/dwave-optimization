@@ -189,11 +189,15 @@ TEST_CASE("BasicIndexingNode") {
             auto slice1 = BasicIndexingNode(&slice0, Slice(-1, std::nullopt));
 
             auto sizeinfo = slice1.sizeinfo();
-            CHECK(sizeinfo.array_ptr == &set);
-            CHECK(sizeinfo.multiplier == 1);
-            CHECK(sizeinfo.offset == -1);
-            CHECK(sizeinfo.min == 0);
-            CHECK(sizeinfo.max == 1);
+            // target SizeInfo:
+            // target_sizeinfo.array_ptr = &set
+            // target_sizeinfo.multiplier = 1
+            // target_sizeinfo.offset = -1
+            // target_sizeinfo.min = 0
+            // target_sizeinfo.max = 1
+            auto target_sizeinfo = SizeInfo(&set, 0, 1);
+            target_sizeinfo.offset -= 1;
+            CHECK(sizeinfo.substitute(1) == target_sizeinfo);
         }
 
         SECTION("Dynamic(n, 5, 2)[5:7, 1:, :]") {
@@ -2511,6 +2515,24 @@ TEST_CASE("BasicIndexingNode") {
         graph.initialize_state(state);
 
         CHECK_THAT(basic_ptr->view(state), RangeEquals({5}));
+    }
+
+    SECTION("Predecessor replacement with dynamic size") {
+        auto* x0_ptr = graph.emplace_node<ListNode>(4, 0, 4);
+        auto* x1_ptr = graph.emplace_node<ListNode>(4, 0, 4);
+        auto* basic_ptr = graph.emplace_node<BasicIndexingNode>(x0_ptr, Slice(-1));
+
+        x1_ptr->take_successors(*x0_ptr);
+
+        CHECK_THAT(basic_ptr->predecessors(), RangeEquals({x1_ptr}));
+
+        THEN("SizeInfo is still valid") {
+            // The predecessor is dynamic, so basic_ptr has nontrivial SizeInfo;
+            // size of basic_ptr is the size of the predecessor minus 1 (with known bounds)
+            auto target_sizeinfo = SizeInfo(x1_ptr, 0, 3);
+            target_sizeinfo.offset -= 1;
+            CHECK(basic_ptr->sizeinfo() == target_sizeinfo);
+        }
     }
 
     // todo: slicing on multidimensional dynamic array, when we have one to test...

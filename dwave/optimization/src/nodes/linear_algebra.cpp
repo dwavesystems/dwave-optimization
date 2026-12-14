@@ -315,13 +315,13 @@ SizeInfo get_sizeinfo(const ArrayNode* x_ptr, const ArrayNode* y_ptr) {
     // The size should be x's size, divided by the size of x's last dimension,
     // multiplied by the size of y's last dimension (if matrix or higher dim).
     assert(x_ptr->shape().back() != -1);
-    SizeInfo sizeinfo = x_ptr->sizeinfo() / x_ptr->shape().back();
+    SizeInfo sizeinfo = SizeInfo(x_ptr) / x_ptr->shape().back();
     if (y_ptr->ndim() >= 2) {
         assert(y_ptr->shape().back() != -1);
         sizeinfo *= y_ptr->shape().back();
     }
 
-    return sizeinfo;
+    return sizeinfo.substitute(1, true);
 }
 
 ValuesInfo get_values_info(const ArrayNode* x_ptr, const ArrayNode* y_ptr) {
@@ -552,6 +552,7 @@ void MatrixMultiplyNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
         assert(std::ranges::equal(operands_[1]->shape(), array_ptr->shape()));
         operands_[1] = array_ptr;
     }
+    sizeinfo_ = get_sizeinfo(operands_[0], operands_[1]);
 }
 
 void MatrixMultiplyNode::revert(State& state) const {

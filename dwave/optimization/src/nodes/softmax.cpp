@@ -60,7 +60,9 @@ struct SoftMaxNodeStateData : public ArrayNodeStateData {
 }  // namespace
 
 SoftMaxNode::SoftMaxNode(ArrayNode* arr_ptr) :
-    ArrayOutputMixin(arr_ptr->shape()), arr_ptr_(arr_ptr), sizeinfo_(arr_ptr_->sizeinfo()) {
+    ArrayOutputMixin(arr_ptr->shape()),
+    arr_ptr_(arr_ptr),
+    sizeinfo_(SizeInfo(arr_ptr_).substitute(1, true)) {
     add_predecessor_(arr_ptr);
 }
 
@@ -154,6 +156,7 @@ void SoftMaxNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
 
     assert(index == 0);
     arr_ptr_ = array_ptr;
+    sizeinfo_ = SizeInfo(arr_ptr_).substitute(1, true);
 }
 
 void SoftMaxNode::revert(State& state) const {

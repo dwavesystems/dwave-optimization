@@ -199,4 +199,26 @@ class DynamicArrayTestingNode : public ArrayOutputMixin<ArrayNode>, public Decis
     std::optional<SizeInfo> sizeinfo_;
 };
 
+/// A simple Array class whose shape is its "predecessor's" shape
+class TestingArray : public ArrayOutputMixin<Array> {
+ public:
+    TestingArray(Array* array_ptr);
+
+    double const* buff(const State& state) const override;
+
+    std::span<const Update> diff(const State& state) const override;
+
+    double min() const override;
+
+    double max() const override;
+
+    SizeInfo sizeinfo() const override;
+
+ private:
+    Array* array_ptr_;
+    std::vector<double> buff_;
+    std::pair<double, double> minmax_;
+    Update diff_;
+};
+
 }  // namespace dwave::optimization

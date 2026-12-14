@@ -21,6 +21,7 @@
 
 #include "dwave-optimization/array.hpp"
 #include "dwave-optimization/common.hpp"
+#include "dwave-optimization/nodes/testing.hpp"
 #include "dwave-optimization/state.hpp"
 
 using Catch::Matchers::RangeEquals;
@@ -32,6 +33,20 @@ TEST_CASE("Test SizeInfo") {
     CHECK(SizeInfo(0) == 0);
     CHECK(SizeInfo(5) == SizeInfo(5));
     CHECK(SizeInfo(5) == 5);
+
+    auto dyn_array =
+        DynamicArrayTestingNode(std::initializer_list<ssize_t>{-1}, -10, 10, false, 0, 5);
+    CHECK(SizeInfo(&dyn_array, 0, 5) == dyn_array.sizeinfo());
+    CHECK(SizeInfo(&dyn_array).substitute(1) == dyn_array.sizeinfo());
+    CHECK(SizeInfo(&dyn_array).substitute(1, true) == dyn_array.sizeinfo());
+
+    auto succ_array = TestingArray(&dyn_array);
+    CHECK(SizeInfo(&dyn_array) == succ_array.sizeinfo());
+    CHECK(SizeInfo(&succ_array).substitute(2) == dyn_array.sizeinfo());
+
+    auto succ2_array = TestingArray(&succ_array);
+    CHECK(SizeInfo(&succ_array) == succ2_array.sizeinfo());
+    CHECK(SizeInfo(&succ2_array).substitute(3) == dyn_array.sizeinfo());
 }
 
 TEST_CASE("ValuesInfo") {

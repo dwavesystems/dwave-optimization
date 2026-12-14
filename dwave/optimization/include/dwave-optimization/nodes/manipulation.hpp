@@ -329,7 +329,7 @@ class ReshapeNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, ReshapeNode
     const Array* array_ptr_;
 
     const ValuesInfo values_info_;
-    const SizeInfo sizeinfo_;
+    SizeInfo sizeinfo_;
 };
 
 /// Reshape a node to a specific non-dynamic shape. Use fill_value for any missing
@@ -494,7 +494,7 @@ class RollNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, RollNode>> {
     std::vector<ssize_t> axis_;
 
     const ValuesInfo values_info_;
-    const SizeInfo sizeinfo_;
+    SizeInfo sizeinfo_;
 };
 
 class SizeNode : public ScalarOutputMixin<EqualityMixin<ArrayNode>, true> {
@@ -593,7 +593,7 @@ class TransposeNode : public EqualityMixin<ArrayNode> {
     const std::vector<ssize_t> array_indices_per_stride_;
     const bool contiguous_;
     const ValuesInfo values_info_;
-    const SizeInfo sizeinfo_;
+    SizeInfo sizeinfo_;
 
     ArrayNode* predeccesor_check_(ArrayNode* array_ptr) const;
     Update convert_predecessor_update_(Update update) const;

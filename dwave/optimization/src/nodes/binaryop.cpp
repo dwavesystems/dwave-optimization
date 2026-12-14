@@ -211,6 +211,8 @@ void BinaryOpNode<BinaryOp>::replace_predecessor_(ssize_t previous_index, Node* 
     assert(0 <= previous_index and previous_index < 2);
     operands_[previous_index] = dynamic_cast<ArrayNode*>(node_ptr);
     assert(operands_[previous_index] != nullptr);
+    // Update the SizeInfo
+    sizeinfo_ = calculate_sizeinfo_(shape(), operands_[0], operands_[1]);
 }
 
 template <class BinaryOp>

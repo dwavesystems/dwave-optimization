@@ -78,7 +78,7 @@ class ArgSortNode : public ArrayOutputMixin<EqualityMixin<ArrayNode>> {
     const Array* arr_ptr_;
 
     const std::pair<double, double> minmax_;
-    const SizeInfo sizeinfo_;
+    SizeInfo sizeinfo_;
 };
 
 }  // namespace dwave::optimization

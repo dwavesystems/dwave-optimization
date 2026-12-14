@@ -448,6 +448,9 @@ TEST_CASE("ARangeNode") {
             CHECK(arange_ptr->min() == 0);
             CHECK(arange_ptr->max() == 4);
             CHECK(arange_ptr->sizeinfo() == SizeInfo(set_ptr, 0, 5));
+            CHECK_THAT(
+                arange_ptr->predecessors(), RangeEquals(std::vector<Node*>{size_ptr, set_ptr})
+            );
         }
 
         THEN("We initialize set = {0, 1, 2}") {
@@ -614,6 +617,65 @@ TEST_CASE("ARangeNode") {
             CHECK(std::get<const Array*>(arange_ptr->start()) == y_ptr);
             CHECK(std::get<ssize_t>(arange_ptr->stop()) == 1);
             CHECK(std::get<const Array*>(arange_ptr->step()) == y_ptr);
+        }
+    }
+
+    SECTION("Predecessor replacement with dynamic size") {
+        auto graph = Graph();
+
+        SECTION("range(x); y.take_successors(x)") {
+            auto* x_ptr = graph.emplace_node<IntegerNode>(std::vector<ssize_t>{}, 0, 5);
+            auto* y_ptr = graph.emplace_node<IntegerNode>(std::vector<ssize_t>{}, 0, 5);
+
+            auto* arange_ptr = graph.emplace_node<ARangeNode>(x_ptr);
+
+            y_ptr->take_successors(*x_ptr);
+
+            CHECK_THAT(arange_ptr->predecessors(), RangeEquals({y_ptr}));
+
+            THEN("SizeInfo is still valid") {
+                // The size of arange_ptr is bounded by the range of the stop
+                CHECK(arange_ptr->sizeinfo() == SizeInfo(arange_ptr, 0, 5));
+            }
+        }
+
+        SECTION("range(size(set0)); set1.take_successors(set0)") {
+            auto* set0_ptr = graph.emplace_node<SetNode>(5);
+            auto* set1_ptr = graph.emplace_node<SetNode>(5);
+            auto* size_ptr = graph.emplace_node<SizeNode>(set0_ptr);
+
+            auto* arange_ptr = graph.emplace_node<ARangeNode>(size_ptr);
+
+            set1_ptr->take_successors(*set0_ptr);
+
+            CHECK_THAT(
+                arange_ptr->predecessors(), RangeEquals(std::vector<Node*>{size_ptr, set1_ptr})
+            );
+
+            THEN("SizeInfo is still valid") {
+                // The size of arange_ptr is the size of the new set
+                CHECK(arange_ptr->sizeinfo() == SizeInfo(set1_ptr, 0, 5));
+            }
+        }
+
+        SECTION("range(size(set0)); size(set1).take_successors(size(set0))") {
+            auto* set0_ptr = graph.emplace_node<SetNode>(5);
+            auto* set1_ptr = graph.emplace_node<SetNode>(5);
+            auto* size0_ptr = graph.emplace_node<SizeNode>(set0_ptr);
+            auto* size1_ptr = graph.emplace_node<SizeNode>(set1_ptr);
+
+            auto* arange_ptr = graph.emplace_node<ARangeNode>(size0_ptr);
+
+            size1_ptr->take_successors(*size0_ptr);
+
+            CHECK_THAT(
+                arange_ptr->predecessors(), RangeEquals(std::vector<Node*>{size1_ptr, set1_ptr})
+            );
+
+            THEN("SizeInfo is still valid") {
+                // The size of arange_ptr is the size of the set that the new stop depends on
+                CHECK(arange_ptr->sizeinfo() == SizeInfo(set1_ptr, 0, 5));
+            }
         }
     }
 }
