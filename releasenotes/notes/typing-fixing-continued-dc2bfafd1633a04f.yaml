@@ -1,0 +1,8 @@
+---
+features:
+  - |
+    Add ``Model.objective_symbol()`` method that, unlike ``Model.objective``,
+    always returns an ``ArraySymbol``.
+  - |
+    Annotate the models returned by the functions in ``dwave.optimization.generators``
+    with attributes referring to their decisions variables for easy access.

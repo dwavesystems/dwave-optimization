@@ -652,6 +652,8 @@ cdef class Model(_DynamicAttributes, _ModelMixin):
             :class:`~dwave.optimization.model.ArraySymbol`: Symbol created by
             the :meth:`.minimize` method
 
+            :attr:`.objective_symbol`: A attribute that is always a symbol.
+
             :meth:`.minimize`,
             :meth:`~dwave.optimization.model.ArraySymbol.state`
         """

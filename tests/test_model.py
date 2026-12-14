@@ -360,6 +360,39 @@ class TestModel(unittest.TestCase):
         with self.assertRaises(TypeError):
             model.objective = "hello"
 
+    def test_objective_symbol(self):
+        with self.subTest("read, objective unset, unlocked"):
+            model = Model()
+            sym = model.objective_symbol
+            self.assertIsInstance(sym, dwave.optimization.symbols.Constant)
+            np.testing.assert_array_equal(sym.state(), 0)
+
+        with self.subTest("read, objective unset, locked"):
+            model = Model()
+            with model.lock(), self.assertRaises(ValueError):
+                model.objective_symbol  # noqa: B018
+
+        with self.subTest("read, objective set, unlocked"):
+            model = Model()
+            x = model.binary()
+            model.minimize(x)
+            self.assertEqual(model.objective_symbol.id(), x.id())
+
+        with self.subTest("read, objective set, locked"):
+            model = Model()
+            x = model.binary()
+            model.minimize(x)
+            with model.lock():
+                self.assertEqual(model.objective_symbol.id(), x.id())
+
+        with self.subTest("set, objective unset, unlocked"):
+            model = Model()
+            model.objective_symbol += model.constant(5)
+
+            model.states.resize(1)
+            with model.lock():
+                np.testing.assert_array_equal(model.objective_symbol.state(), 5)
+
     def test_remove_redundant_symbols(self):
         model = Model()
 
