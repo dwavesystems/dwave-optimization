@@ -17,9 +17,15 @@
 #include <algorithm>
 #include <cassert>
 #include <concepts>
+#include <cstddef>
 #include <functional>
+#include <initializer_list>
+#include <iosfwd>
+#include <limits>
 #include <memory>
+#include <ranges>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>

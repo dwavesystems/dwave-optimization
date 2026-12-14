@@ -18,16 +18,20 @@
 #include <cassert>
 #include <cmath>
 #include <concepts>
-#include <cstdint>
+#include <cstddef>
 #include <functional>
-#include <iostream>
+#include <initializer_list>
+#include <iosfwd>
+#include <iterator>
 #include <limits>
 #include <memory>
 #include <numeric>
 #include <optional>
 #include <ranges>
 #include <span>
+#include <stdexcept>
 #include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -35,7 +39,6 @@
 #include "dwave-optimization/fraction.hpp"
 #include "dwave-optimization/iterators.hpp"
 #include "dwave-optimization/state.hpp"
-#include "dwave-optimization/typing.hpp"
 
 namespace dwave::optimization {
 
