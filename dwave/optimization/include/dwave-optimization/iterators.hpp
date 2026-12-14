@@ -72,12 +72,7 @@ requires(
 
     /// Copy constructor
     BufferIterator(const BufferIterator& other) noexcept :
-        ptr_(other.ptr_),
-        format_(other.format_),
-        ndim_(other.ndim_),
-        shapeinfo_(other.shapeinfo_)
-
-    {
+        ptr_(other.ptr_), format_(other.format_), ndim_(other.ndim_), shapeinfo_(other.shapeinfo_) {
         assert(ndim_ >= 0);
 
         if (INLINE_NDIM_ < ndim_) [[unlikely]] {
@@ -91,13 +86,9 @@ requires(
         ptr_(std::exchange(other.ptr_, nullptr)),
         format_(std::exchange(other.format_, FormatCharacter::double_)),
         ndim_(std::exchange(other.ndim_, 0)),
-        shapeinfo_(std::move(other.shapeinfo_))  // OK because we leave behind ndim_ = 0
-    {}
+        shapeinfo_(std::move(other.shapeinfo_)) {}
 
     /// Construct a `BufferIterator` from a pointer, shape, and strides.
-    ///
-    /// Note that the pointer to shape/strides is not owning! The lifespan of those
-    /// pointers must exceed that of the iterator.
     BufferIterator(From* ptr, ssize_t ndim, const ssize_t* shape, const ssize_t* strides) noexcept
         requires(DType<std::remove_const_t<From>>)
         : ptr_(ptr), format_(format_of<From>()), ndim_(ndim), shapeinfo_() {
@@ -142,7 +133,12 @@ requires(
                 shapeinfo_.inline_[axis + 2 * INLINE_NDIM_] = 0;
             }
         } else {
-            assert(false and "not yet implemented");
+            shapeinfo_.heap_ = new ssize_t[3 * ndim_];
+            for (ssize_t axis = 0; axis < ndim_; ++axis) {
+                shapeinfo_.heap_[axis] = shape[axis];
+                shapeinfo_.heap_[axis + ndim_] = strides[axis];
+                shapeinfo_.heap_[axis + 2 * ndim_] = 0;
+            }
         }
 
         // there is an edge case where if the shape contains any zeros we want our
@@ -168,12 +164,20 @@ requires(
     BufferIterator& operator=(const BufferIterator& other) noexcept {
         ptr_ = other.ptr_;
         format_ = other.format_;
-        ndim_ = other.ndim_;
 
-        if (ndim_ <= INLINE_NDIM_) [[likely]] {
+        // Update the ndim_, handling the pointer management. Avoid allocating
+        // and reallocating if we can.
+        if (ndim_ != other.ndim_) {
+            if (INLINE_NDIM_ < ndim_) delete[] shapeinfo_.heap_;
+            ndim_ = other.ndim_;
+            if (INLINE_NDIM_ < ndim_) shapeinfo_.heap_ = new ssize_t[3 * ndim_];
+        }
+
+        // Copy the shapeinfo block.
+        if (ndim_ <= INLINE_NDIM_) {
             shapeinfo_ = other.shapeinfo_;
         } else {
-            assert(false and "not yet implemented");
+            std::copy_n(other.shapeinfo_.heap_, 3 * ndim_, shapeinfo_.heap_);
         }
 
         return *this;
@@ -483,7 +487,6 @@ requires(
             return shapeinfo_.heap_ + 2 * ndim_;
         }
     }
-
     const ssize_t* loc_() const {
         if (ndim_ <= INLINE_NDIM_) {
             return shapeinfo_.inline_ + 2 * INLINE_NDIM_;

@@ -204,30 +204,126 @@ TEMPLATE_LIST_TEST_CASE("BufferIterator", "", DTypes) {
 }
 
 TEST_CASE("BufferIterator") {
+    SECTION("Copy semantics") {
+        SECTION("4D") {
+            auto buffer = std::ranges::to<std::vector<double>>(std::views::iota(0, 2 * 3 * 4 * 5));
+
+            auto it1 = BufferIterator<const double, const double>(
+                buffer.data(),
+                std::vector<ssize_t>{2, 3, 4, 5},
+                std::vector<ssize_t>{480, 160, 40, 8}
+            );
+
+            auto it2 = it1 + 37;
+
+            CHECK_THAT(it1.shape(), RangeEquals({2, 3, 4, 5}));
+            CHECK_THAT(it1.strides(), RangeEquals({480, 160, 40, 8}));
+            CHECK_THAT(it1.location(), RangeEquals({0, 0, 0, 0}));
+
+            CHECK_THAT(it2.shape(), RangeEquals({2, 3, 4, 5}));
+            CHECK_THAT(it2.strides(), RangeEquals({480, 160, 40, 8}));
+            CHECK_THAT(it2.location(), RangeEquals({0, 1, 3, 2}));
+
+            SECTION("Copy construction") {
+                auto it3 = it1;
+                CHECK_THAT(it3.shape(), RangeEquals({2, 3, 4, 5}));
+                CHECK_THAT(it3.strides(), RangeEquals({480, 160, 40, 8}));
+                CHECK_THAT(it3.location(), RangeEquals({0, 0, 0, 0}));
+
+                auto it4 = it2;
+                CHECK_THAT(it4.shape(), RangeEquals({2, 3, 4, 5}));
+                CHECK_THAT(it4.strides(), RangeEquals({480, 160, 40, 8}));
+                CHECK_THAT(it4.location(), RangeEquals({0, 1, 3, 2}));
+            }
+
+            SECTION("Copy assignment") {
+                auto it3 = BufferIterator<const double, const double>{};
+
+                it3 = it1;
+                CHECK_THAT(it3.shape(), RangeEquals({2, 3, 4, 5}));
+                CHECK_THAT(it3.strides(), RangeEquals({480, 160, 40, 8}));
+                CHECK_THAT(it3.location(), RangeEquals({0, 0, 0, 0}));
+
+                it3 = it2;
+                CHECK_THAT(it3.shape(), RangeEquals({2, 3, 4, 5}));
+                CHECK_THAT(it3.strides(), RangeEquals({480, 160, 40, 8}));
+                CHECK_THAT(it3.location(), RangeEquals({0, 1, 3, 2}));
+            }
+        }
+    }
+
     SECTION("Move semantics") {
-        const auto values = std::array<double, 2>{1, 2};
-        const auto shape = std::array<ssize_t, 1>{2};
-        const auto strides = std::array<ssize_t, 1>{sizeof(double)};
+        SECTION("2D") {
+            const auto values = std::array<double, 2>{1, 2};
+            const auto shape = std::array<ssize_t, 1>{2};
+            const auto strides = std::array<ssize_t, 1>{sizeof(double)};
 
-        auto it1 = BufferIterator<const double, const double>();
-        auto it2 = BufferIterator<const double>(values.data(), shape, strides);
-
-        CHECK_THAT(it1.location(), RangeEquals(std::vector<ssize_t>{}));
-        CHECK_THAT(it2.location(), RangeEquals(std::vector<ssize_t>{0}));
-
-        SECTION("Move construction") {
-            auto it3 = BufferIterator<const double, const double>(std::move(it2));
+            auto it1 = BufferIterator<const double, const double>();
+            auto it2 = BufferIterator<const double>(values.data(), shape, strides);
 
             CHECK_THAT(it1.location(), RangeEquals(std::vector<ssize_t>{}));
-            CHECK_THAT(it2.location(), RangeEquals(std::vector<ssize_t>{}));
-            CHECK_THAT(it3.location(), RangeEquals(std::vector<ssize_t>{0}));
+            CHECK_THAT(it2.location(), RangeEquals(std::vector<ssize_t>{0}));
+
+            SECTION("Move construction") {
+                auto it3 = BufferIterator<const double, const double>(std::move(it2));
+
+                CHECK_THAT(it1.location(), RangeEquals(std::vector<ssize_t>{}));
+                CHECK_THAT(it2.location(), RangeEquals(std::vector<ssize_t>{}));
+                CHECK_THAT(it3.location(), RangeEquals(std::vector<ssize_t>{0}));
+            }
+
+            SECTION("Move assignment") {
+                it1 = std::move(it2);
+
+                CHECK_THAT(it1.location(), RangeEquals(std::vector<ssize_t>{0}));
+                CHECK_THAT(it2.location(), RangeEquals(std::vector<ssize_t>{}));
+            }
         }
 
-        SECTION("Move assignment") {
-            it1 = std::move(it2);
+        SECTION("4D") {
+            auto buffer = std::ranges::to<std::vector<double>>(std::views::iota(0, 2 * 3 * 4 * 5));
 
-            CHECK_THAT(it1.location(), RangeEquals(std::vector<ssize_t>{0}));
-            CHECK_THAT(it2.location(), RangeEquals(std::vector<ssize_t>{}));
+            auto it1 = BufferIterator<const double, const double>(
+                buffer.data(),
+                std::vector<ssize_t>{2, 3, 4, 5},
+                std::vector<ssize_t>{480, 160, 40, 8}
+            );
+
+            auto it2 = it1 + 37;
+
+            CHECK_THAT(it1.shape(), RangeEquals({2, 3, 4, 5}));
+            CHECK_THAT(it1.strides(), RangeEquals({480, 160, 40, 8}));
+            CHECK_THAT(it1.location(), RangeEquals({0, 0, 0, 0}));
+
+            CHECK_THAT(it2.shape(), RangeEquals({2, 3, 4, 5}));
+            CHECK_THAT(it2.strides(), RangeEquals({480, 160, 40, 8}));
+            CHECK_THAT(it2.location(), RangeEquals({0, 1, 3, 2}));
+
+            SECTION("Move construction") {
+                auto it3 = std::move(it1);
+                CHECK_THAT(it3.shape(), RangeEquals({2, 3, 4, 5}));
+                CHECK_THAT(it3.strides(), RangeEquals({480, 160, 40, 8}));
+                CHECK_THAT(it3.location(), RangeEquals({0, 0, 0, 0}));
+
+                auto it4 = std::move(it2);
+                CHECK_THAT(it4.shape(), RangeEquals({2, 3, 4, 5}));
+                CHECK_THAT(it4.strides(), RangeEquals({480, 160, 40, 8}));
+                CHECK_THAT(it4.location(), RangeEquals({0, 1, 3, 2}));
+            }
+
+            SECTION("Move assignment") {
+                auto it3 = BufferIterator<const double, const double>{};
+
+                it3 = std::move(it1);
+                CHECK_THAT(it3.shape(), RangeEquals({2, 3, 4, 5}));
+                CHECK_THAT(it3.strides(), RangeEquals({480, 160, 40, 8}));
+                CHECK_THAT(it3.location(), RangeEquals({0, 0, 0, 0}));
+
+                it3 = std::move(it2);
+                CHECK_THAT(it3.shape(), RangeEquals({2, 3, 4, 5}));
+                CHECK_THAT(it3.strides(), RangeEquals({480, 160, 40, 8}));
+                CHECK_THAT(it3.location(), RangeEquals({0, 1, 3, 2}));
+            }
         }
     }
 
