@@ -15,12 +15,26 @@
 #include "dwave-optimization/graph.hpp"
 
 #include <algorithm>
+#include <cassert>
 #include <chrono>
-#include <deque>
+#include <cstddef>
+#include <cstdlib>
+#include <functional>
+#include <memory>
+#include <ostream>
 #include <ranges>
+#include <span>
 #include <sstream>
 #include <stdexcept>
+#include <string>
 #include <utility>
+#include <vector>
+
+#include "dwave-optimization/array.hpp"
+#include "dwave-optimization/common.hpp"
+#include "dwave-optimization/nodes/constants.hpp"
+#include "dwave-optimization/nodes/inputs.hpp"
+#include "dwave-optimization/state.hpp"
 
 #if !defined(DWOPT__FORCE_FALLBACK) && defined(__has_include)
 #if __has_include(<cxxabi.h>)
@@ -28,10 +42,6 @@
 #include <cxxabi.h>
 #endif
 #endif
-
-#include "dwave-optimization/array.hpp"
-#include "dwave-optimization/nodes/constants.hpp"
-#include "dwave-optimization/nodes/inputs.hpp"
 
 namespace dwave::optimization {
 
