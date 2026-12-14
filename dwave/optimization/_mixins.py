@@ -634,7 +634,7 @@ class _ModelMixin:
         file: str | os.PathLike[str] | typing.BinaryIO,
         *,
         check_header: bool = True,
-        substitute: collections.abc.Mapping[str, collections.abc.Callable[..., type]] | None = None,
+        substitute: collections.abc.Mapping[str, collections.abc.Callable[...]] | None = None,
         lock: bool = False,
     ) -> typing.Self:
         """Construct a model from the given file.
