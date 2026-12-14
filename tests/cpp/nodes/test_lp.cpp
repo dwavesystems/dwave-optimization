@@ -12,12 +12,16 @@
 //    See the License for the specific language governing permissions and
 //    limitations under the License.
 
+#include <span>
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <catch2/matchers/catch_matchers_range_equals.hpp>
 
+#include "dwave-optimization/common.hpp"
+#include "dwave-optimization/graph.hpp"
 #include "dwave-optimization/nodes/constants.hpp"
 #include "dwave-optimization/nodes/lp.hpp"
 #include "dwave-optimization/nodes/numbers.hpp"

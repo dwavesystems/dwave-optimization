@@ -29,8 +29,8 @@ cdef extern from "dwave-optimization/nodes/lp.hpp" namespace "dwave::optimizatio
         bint feasible(const State&) const
         unordered_map[string, ssize_t] get_arguments()
         void initialize_state(State&, ...) except +  # Cython gets confused between span<double> and span<const double>
+        span[const Py_ssize_t] shape() const
         span[const double] solution(const State&) const
-        span[const Py_ssize_t] variables_shape() const
 
     cdef cppclass LinearProgramNodeBase(Node):
         pass

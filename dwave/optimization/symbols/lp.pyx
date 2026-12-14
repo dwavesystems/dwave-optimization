@@ -325,9 +325,9 @@ cdef class LinearProgram(Symbol):
 
     cdef Py_ssize_t _num_columns(self) except -1:
         """The number of columns in the LP."""
-        if self.ptr.variables_shape().size() != 1:
+        if self.ptr.shape().size() != 1:
             raise RuntimeError  # should never happen, but avoid the segfault just in case
-        return self.ptr.variables_shape()[0]
+        return self.ptr.shape()[0]
 
     def _set_state(self, Py_ssize_t index, state):
         """Set the output of the LP."""
