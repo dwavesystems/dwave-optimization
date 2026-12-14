@@ -21,7 +21,6 @@ repos:
           ty check --config='src = {
             exclude = [
               "tests/test_model.py",
-              "tests/test_serialization.py",
               "tests/test_symbols.py",
             ]
           }'

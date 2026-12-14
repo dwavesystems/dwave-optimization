@@ -65,7 +65,9 @@ class TestSerialization(unittest.TestCase):
                 # If the nodes have states, check that they are all equal
                 # If all are maybe_equal then this amounts to a full equality
                 # check for the model as a whole.
-                if isinstance(ls, dwave.optimization.model.ArraySymbol):
+                if isinstance(ls, dwave.optimization.model.ArraySymbol) and isinstance(
+                    rs, dwave.optimization.model.ArraySymbol
+                ):
                     for i in range(lhs.states.size()):
                         self.assertEqual(ls.has_state(i), rs.has_state(i))
                         if ls.has_state(i):
@@ -227,7 +229,7 @@ if __name__ == "__main__":
         return directory
 
     def as_version(version: str) -> tuple[int, int]:
-        return tuple(map(int, version.split(".")))
+        return tuple(map(int, version.split(".")))  # ty: ignore[invalid-explicit-return]
 
     parser = argparse.ArgumentParser(description="Save/load models for testing")
 
