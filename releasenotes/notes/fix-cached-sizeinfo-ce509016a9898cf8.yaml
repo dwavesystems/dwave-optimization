@@ -1,0 +1,4 @@
+---
+fixes:
+  - Update the saved SizeInfo members on nodes when replacing predecessors.
+  - Termination criteria in SizeInfo::substitute
