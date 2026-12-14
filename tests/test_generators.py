@@ -36,6 +36,7 @@ except ImportError:
     sklearn = None
 
 import dwave.optimization
+import dwave.optimization.generators
 from dwave.optimization.generators import _require
 
 if np.version.release:

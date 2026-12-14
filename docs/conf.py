@@ -63,6 +63,7 @@ autodoc_type_aliases = {
     "numpy.typing.ArrayLike": "numpy.typing.ArrayLike",
     "ArraySymbolLike": "ArraySymbol | numpy.typing.ArrayLike",
     "dwave.optimization.typing.ArraySymbolLike": "ArraySymbol | numpy.typing.ArrayLike",
+    "_JSSModel": "dwave.optimization.model.Model",
 }
 
 # -- Options for HTML output ----------------------------------------------

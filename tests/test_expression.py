@@ -36,12 +36,12 @@ class TestExpression(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "function must accept at least one argument"):
             expression(lambda: 1)
         with self.assertRaisesRegex(TypeError, "100 is not a callable object"):
-            expression(100)
+            expression(100)  # ty: ignore[invalid-argument-type]
         with self.assertRaisesRegex(
             TypeError,
             r"expression\(\) takes 0 or 1 positional arguments but 3 were given",
         ):
-            expression(lambda a: a, lambda b: b, lambda c: c)
+            expression(lambda a: a, lambda b: b, lambda c: c)  # ty: ignore[no-matching-overload]
 
     def test_lambda(self):
         identity = expression(lambda a: a)

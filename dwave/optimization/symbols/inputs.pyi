@@ -14,9 +14,18 @@
 
 import numpy.typing
 
-from dwave.optimization.model import ArraySymbol
+from dwave.optimization.model import ArraySymbol, Model
+from dwave.optimization.typing import ShapeLike
 
 class Input(ArraySymbol):
+    def __init__(
+        self,
+        model: Model,
+        shape: ShapeLike | None = None,
+        lower_bound: float | None = None,
+        upper_bound: float | None = None,
+        integral: bool | None = None,
+    ): ...
     def integral(self) -> bool: ...
     def lower_bound(self) -> float: ...
     def set_state(self, index: int, state: numpy.typing.ArrayLike) -> None: ...
