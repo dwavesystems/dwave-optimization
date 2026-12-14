@@ -23,7 +23,6 @@ repos:
               "tests/test_model.py",
               "tests/test_serialization.py",
               "tests/test_symbols.py",
-              "tests/test_utilities.py",
             ]
           }'
         additional_dependencies:

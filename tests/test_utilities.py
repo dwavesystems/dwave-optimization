@@ -19,6 +19,7 @@ import typing
 import unittest
 
 import numpy as np
+import numpy.typing
 
 import dwave.optimization
 import dwave.optimization.typing
@@ -50,6 +51,7 @@ class Test_file_object_arg(unittest.TestCase):
     @unittest.skipUnless(os.name == "posix", "on POSIX the tempfile can always be opened again")
     def test_path_like(self):
         @dwave.optimization.utilities._file_object_arg(arg_index=1, arg_name="file", mode="rb")
+        @typing.no_type_check
         def str_func(base: typing.IO, file: str | os.PathLike[str] | typing.IO, *_, **__):
             self.assertEqual(base.name, file.name)
             self.assertTrue(file.readable())
@@ -63,6 +65,7 @@ class Test_file_object_arg(unittest.TestCase):
             str_func(f, file=f.name, a=1)
 
         @dwave.optimization.utilities._file_object_arg(arg_index=1, arg_name="file", mode="rb")
+        @typing.no_type_check
         def path_func(base: typing.IO, file: os.PathLike[str] | typing.IO, *_, **__):
             self.assertEqual(base.name, file.name)
             self.assertTrue(file.readable())
@@ -77,6 +80,7 @@ class Test_file_object_arg(unittest.TestCase):
             path_func(f, file=pth, a=1)
 
         @dwave.optimization.utilities._file_object_arg(arg_index=1, arg_name="file", mode="wb")
+        @typing.no_type_check
         def path_func(base: typing.IO, file: os.PathLike[str] | typing.IO, *_, **__):
             self.assertEqual(base.name, file.name)
             self.assertFalse(file.readable())
@@ -93,9 +97,12 @@ class Test_file_object_arg(unittest.TestCase):
 
 class Test_split_indices(unittest.TestCase):
     class IndexTester:
-        def __init__(self, array):
-            self.array = array
+        array: numpy.typing.NDArray
 
+        def __init__(self, array: numpy.typing.ArrayLike):
+            self.array = np.asarray(array)
+
+        @typing.no_type_check
         def __getitem__(self, index):
             if not isinstance(index, tuple):
                 return self[(index,)]
