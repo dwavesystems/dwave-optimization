@@ -47,6 +47,14 @@ TEST_CASE("Test SizeInfo") {
     auto succ2_array = TestingArray(&succ_array);
     CHECK(SizeInfo(&succ_array) == succ2_array.sizeinfo());
     CHECK(SizeInfo(&succ2_array).substitute(3) == dyn_array.sizeinfo());
+
+    auto scaled_sizeinfo = dyn_array.sizeinfo() * 5;
+    CHECK(scaled_sizeinfo.multiplier == 5);
+    CHECK(scaled_sizeinfo.offset == 0);
+    CHECK(scaled_sizeinfo.min.value() == 0);
+    CHECK(scaled_sizeinfo.max.value() == 25);
+    // Substitution to depth 1 should do nothing
+    CHECK(scaled_sizeinfo.substitute(1) == scaled_sizeinfo);
 }
 
 TEST_CASE("ValuesInfo") {
