@@ -28,6 +28,8 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_all.hpp>
 
+#include "catch2/benchmark/catch_benchmark.hpp"
+#include "catch2/benchmark/catch_chronometer.hpp"
 #include "catch2/matchers/catch_matchers.hpp"
 #include "dwave-optimization/common.hpp"
 #include "dwave-optimization/iterators.hpp"
@@ -36,6 +38,108 @@
 using Catch::Matchers::RangeEquals;
 
 namespace dwave::optimization {
+
+TEST_CASE("Iterator Benchmarks") {
+    BENCHMARK_ADVANCED("Default construction")(Catch::Benchmark::Chronometer meter) {
+        meter.measure([] { return std::vector<BufferIterator<double, double>>(100000); });
+    };
+
+    BENCHMARK_ADVANCED("Copy construction - 1D")(Catch::Benchmark::Chronometer meter) {
+        auto buffer = std::ranges::to<std::vector<double>>(std::views::iota(0, 10000));
+        std::array<const ssize_t, 1> shape{10000};
+        std::array<const ssize_t, 1> strides{8};
+        BufferIterator<double, double> it(buffer.data(), shape, strides);
+        it += 5;
+
+        meter.measure([&it] { return std::vector<BufferIterator<double, double>>(100000, it); });
+    };
+
+    BENCHMARK_ADVANCED("Copy construction - 2D")(Catch::Benchmark::Chronometer meter) {
+        auto buffer = std::ranges::to<std::vector<double>>(std::views::iota(0, 10000));
+        std::array<const ssize_t, 2> shape{100, 100};
+        std::array<const ssize_t, 2> strides{800, 8};
+        BufferIterator<double, double> it(buffer.data(), shape, strides);
+        it += 107;
+
+        meter.measure([&it] { return std::vector<BufferIterator<double, double>>(100000, it); });
+    };
+
+    BENCHMARK_ADVANCED("Copy construction - 4D")(Catch::Benchmark::Chronometer meter) {
+        auto buffer = std::ranges::to<std::vector<double>>(std::views::iota(0, 10000));
+        std::array<const ssize_t, 4> shape{10, 10, 10, 10};
+        std::array<const ssize_t, 4> strides{8000, 800, 80, 8};
+        BufferIterator<double, double> it(buffer.data(), shape, strides);
+        it += 107;
+
+        meter.measure([&it] { return std::vector<BufferIterator<double, double>>(100000, it); });
+    };
+
+    BENCHMARK_ADVANCED("Copy assignment - 2D")(Catch::Benchmark::Chronometer meter) {
+        auto buffer = std::ranges::to<std::vector<double>>(std::views::iota(0, 10000));
+        std::array<const ssize_t, 2> shape{100, 100};
+        std::array<const ssize_t, 2> strides{800, 8};
+        BufferIterator<double, double> it(buffer.data(), shape, strides);
+        it += 107;
+
+        auto dest = std::vector<BufferIterator<double, double>>(100000);
+
+        meter.measure([&it, &dest] {
+            for (auto i = 0; i < 100000; ++i) {
+                dest[i] = it;
+            }
+        });
+    };
+
+    BENCHMARK_ADVANCED("Copy assignment - 4D")(Catch::Benchmark::Chronometer meter) {
+        auto buffer = std::ranges::to<std::vector<double>>(std::views::iota(0, 10000));
+        std::array<const ssize_t, 4> shape{10, 10, 10, 10};
+        std::array<const ssize_t, 4> strides{8000, 800, 80, 8};
+        BufferIterator<double, double> it(buffer.data(), shape, strides);
+        it += 107;
+
+        auto dest = std::vector<BufferIterator<double, double>>(100000);
+
+        meter.measure([&it, &dest] {
+            for (auto i = 0; i < 100000; ++i) {
+                dest[i] = it;
+            }
+        });
+    };
+
+    BENCHMARK_ADVANCED("Move assignment - 2D")(Catch::Benchmark::Chronometer meter) {
+        auto buffer = std::ranges::to<std::vector<double>>(std::views::iota(0, 10000));
+        std::array<const ssize_t, 2> shape{100, 100};
+        std::array<const ssize_t, 2> strides{800, 8};
+        BufferIterator<double, double> it(buffer.data(), shape, strides);
+        it += 107;
+
+        auto src = std::vector<BufferIterator<double, double>>(100000, it);
+        auto dest = std::vector<BufferIterator<double, double>>(100000);
+
+        meter.measure([&dest, &src] {
+            for (auto i = 0; i < 100000; ++i) {
+                dest[i] = std::move(src[i]);
+            }
+        });
+    };
+
+    BENCHMARK_ADVANCED("Move assignment - 4D")(Catch::Benchmark::Chronometer meter) {
+        auto buffer = std::ranges::to<std::vector<double>>(std::views::iota(0, 10000));
+        std::array<const ssize_t, 4> shape{10, 10, 10, 10};
+        std::array<const ssize_t, 4> strides{8000, 800, 80, 8};
+        BufferIterator<double, double> it(buffer.data(), shape, strides);
+        it += 107;
+
+        auto src = std::vector<BufferIterator<double, double>>(100000, it);
+        auto dest = std::vector<BufferIterator<double, double>>(100000);
+
+        meter.measure([&dest, &src] {
+            for (auto i = 0; i < 100000; ++i) {
+                dest[i] = std::move(src[i]);
+            }
+        });
+    };
+}
 
 TEMPLATE_PRODUCT_TEST_CASE(
     "BufferIterator",
