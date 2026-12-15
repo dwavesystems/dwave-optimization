@@ -12,6 +12,7 @@
 #    See the License for the specific language governing permissions and
 #    limitations under the License.
 
-from dwave.optimization.model import Symbol
+from dwave.optimization.model import ArraySymbol, Symbol
 
-class _ArrayValidation(Symbol): ...
+class _ArrayValidation(Symbol):
+    def __init__(self, array_node: ArraySymbol): ...

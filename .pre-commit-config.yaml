@@ -17,12 +17,7 @@ repos:
         # We don't (yet) want to run `ty` on all of our files so we specify here
         # a subset. We do it here rather than in `pyproject.toml` because we do
         # still want `ty` to run in folks' local environments
-        entry: |
-          ty check --config='src = {
-            exclude = [
-              "tests/test_symbols.py",
-            ]
-          }'
+        entry: ty check
         additional_dependencies:
           - ty==1.1.0  # must match dependency-groups.format in pyproject.toml
           - numpy>=2  # must match project.dependencies in pyproject.toml

@@ -19,6 +19,7 @@ import inspect
 import typing
 
 from dwave.optimization.model import Model
+from dwave.optimization.typing import ShapeLike
 
 __all__ = ["expression"]
 
@@ -79,7 +80,8 @@ class Expression:
 
 
 _InputSpecs: typing.TypeAlias = dict[
-    typing.Literal["lower_bound", "upper_bound", "integral"], float | int | bool
+    typing.Literal["lower_bound", "upper_bound", "integral", "shape"],
+    float | int | bool | ShapeLike,
 ]
 
 

@@ -19,12 +19,15 @@ import math
 import operator
 import os.path
 import sys
+import typing
 import unittest
 import unittest.mock
 
 import numpy as np
+import numpy.typing
 
 import dwave.optimization
+import dwave.optimization._mixins
 import dwave.optimization.symbols
 from dwave.optimization import (
     Model,
@@ -330,6 +333,7 @@ class TestAdvancedIndexing(unittest.TestCase):
         with self.assertRaises(ValueError):
             constant[i2]
 
+    @typing.no_type_check
     def test_constant_promotion(self):
         model = Model()
         x = model.integer((2, 3, 5))
@@ -454,9 +458,9 @@ class TestAnd(utils.BinaryOpTests):
         self.assertEqual(cb.state(0), 0)
 
         with self.assertRaises(TypeError):
-            a & b
+            a & b  # ty: ignore[unsupported-operator]
         with self.assertRaises(AttributeError):
-            a.logical_and(b)
+            a.logical_and(b)  # ty: ignore[missing-attribute]
 
 
 class TestAny(utils.SymbolTests):
@@ -641,6 +645,7 @@ class TestBasicIndexing(utils.SymbolTests):
 
         yield from symbols
 
+    @typing.no_type_check
     def test_infer_indices_1d(self):
         model = Model()
         x = model.binary(10)
@@ -661,6 +666,7 @@ class TestBasicIndexing(utils.SymbolTests):
         self.assertEqual(x[0]._infer_indices(), (0,))
         self.assertEqual(x[5]._infer_indices(), (5,))
 
+    @typing.no_type_check
     def test_infer_indices_2d(self):
         model = Model()
         x = model.binary(shape=(5, 6))
@@ -680,6 +686,7 @@ class TestBasicIndexing(utils.SymbolTests):
         self.assertEqual(x[:, ::2]._infer_indices(), (slice(0, 5, 1), slice(0, 6, 2)))
         self.assertEqual(x[2:, ::2]._infer_indices(), (slice(2, 5, 1), slice(0, 6, 2)))
 
+    @typing.no_type_check
     def test_infer_indices_3d(self):
         model = Model()
         x = model.binary(shape=(5, 6, 7))
@@ -695,6 +702,7 @@ class TestBasicIndexing(utils.SymbolTests):
         self.assertEqual(x[:, 3, :]._infer_indices(), (slice(0, 5, 1), 3, slice(0, 7, 1)))
         self.assertEqual(x[:, :, 3]._infer_indices(), (slice(0, 5, 1), slice(0, 6, 1), 3))
 
+    @typing.no_type_check
     def test_infer_indices_1d_dynamic(self):
         MAX = np.iinfo(np.intp).max  # constant for unbounded slices
 
@@ -820,43 +828,9 @@ class TestBinaryVariable(utils.SymbolTests):
         with model.lock():
             np.testing.assert_array_equal(b.state(0), [])
 
-    def test_index_wise_bounds(self):
+    @typing.no_type_check
+    def test_exceptions(self):
         model = Model()
-        x = model.binary(lower_bound=0, upper_bound=1)
-        self.assertEqual(x.lower_bound(), 0)
-        self.assertEqual(x.upper_bound(), 1)
-
-        x = model.binary((2, 2), upper_bound=0)
-        self.assertTrue(x.upper_bound() == 0)
-
-        x = model.binary((2, 3), -3, [[1, 0, 0], [1, 0, 0]])
-        self.assertEqual(x.lower_bound(), 0.0)
-        self.assertTrue(np.all(x.upper_bound() == [[1, 0, 0], [1, 0, 0]]))
-
-        with self.assertRaises(ValueError):
-            model.binary((2, 3), upper_bound=np.nan)
-
-        with self.assertRaises(ValueError):
-            model.binary((2, 3), upper_bound=np.arange(6))
-
-    def test_sum_constraints(self):
-        model = Model()
-
-        # stores correct sum constraint
-        x = model.binary((2, 3), sum_subject_to=[("==", 1)])
-        self.assertEqual(x.sum_constraints(), [(["=="], [1])])
-        x = model.binary((2, 3), sum_subject_to=[("==", 1)])
-        self.assertEqual(x.sum_constraints(), [(["=="], [1])])
-        x = model.binary((2, 3), axes_sums_subject_to=[(0, ["<=", "=="], [1, 2])])
-        self.assertEqual(x.sum_constraints(), [(0, ["<=", "=="], [1, 2])])
-        x = model.binary((2, 3), axes_sums_subject_to=[(1, "<=", [1, 2, 1])])
-        self.assertEqual(x.sum_constraints(), [(1, ["<="], [1, 2, 1])])
-        x = model.binary((2, 3), axes_sums_subject_to=[(0, ["<=", "=="], 1)])
-        self.assertEqual(x.sum_constraints(), [(0, ["<=", "=="], [1])])
-        x = model.binary((2, 3), axes_sums_subject_to=[(0, "<=", 1)])
-        self.assertEqual(x.sum_constraints(), [(0, ["<="], [1])])
-        x = model.binary((2, 3), axes_sums_subject_to=[(0, ["<=", "=="], np.asarray([1, 2]))])
-        self.assertEqual(x.sum_constraints(), [(0, ["<=", "=="], [1, 2])])
 
         class Scalar:
             def __float__(self):
@@ -917,6 +891,44 @@ class TestBinaryVariable(utils.SymbolTests):
         with self.assertRaises(ValueError):
             model.binary((2, 3), axes_sums_subject_to=[(0, "==", 1), (1, "<=", [1, 1, 1])])
 
+    def test_index_wise_bounds(self):
+        model = Model()
+        x = model.binary(lower_bound=0, upper_bound=1)
+        self.assertEqual(x.lower_bound(), 0)
+        self.assertEqual(x.upper_bound(), 1)
+
+        x = model.binary((2, 2), upper_bound=0)
+        self.assertTrue(x.upper_bound() == 0)
+
+        x = model.binary((2, 3), -3, [[1, 0, 0], [1, 0, 0]])
+        self.assertEqual(x.lower_bound(), 0.0)
+        self.assertTrue(np.all(x.upper_bound() == [[1, 0, 0], [1, 0, 0]]))
+
+        with self.assertRaises(ValueError):
+            model.binary((2, 3), upper_bound=np.nan)
+
+        with self.assertRaises(ValueError):
+            model.binary((2, 3), upper_bound=np.arange(6))
+
+    def test_sum_constraints(self):
+        model = Model()
+
+        # stores correct sum constraint
+        x = model.binary((2, 3), sum_subject_to=[("==", 1)])
+        self.assertEqual(x.sum_constraints(), [(["=="], [1])])
+        x = model.binary((2, 3), sum_subject_to=[("==", 1)])
+        self.assertEqual(x.sum_constraints(), [(["=="], [1])])
+        x = model.binary((2, 3), axes_sums_subject_to=[(0, ["<=", "=="], [1, 2])])
+        self.assertEqual(x.sum_constraints(), [(0, ["<=", "=="], [1, 2])])
+        x = model.binary((2, 3), axes_sums_subject_to=[(1, "<=", [1, 2, 1])])
+        self.assertEqual(x.sum_constraints(), [(1, ["<="], [1, 2, 1])])
+        x = model.binary((2, 3), axes_sums_subject_to=[(0, ["<=", "=="], 1)])
+        self.assertEqual(x.sum_constraints(), [(0, ["<=", "=="], [1])])
+        x = model.binary((2, 3), axes_sums_subject_to=[(0, "<=", 1)])
+        self.assertEqual(x.sum_constraints(), [(0, ["<="], [1])])
+        x = model.binary((2, 3), axes_sums_subject_to=[(0, ["<=", "=="], np.asarray([1, 2]))])
+        self.assertEqual(x.sum_constraints(), [(0, ["<=", "=="], [1, 2])])
+
     def test_no_shape(self):
         model = Model()
         x = model.binary()
@@ -936,6 +948,7 @@ class TestBinaryVariable(utils.SymbolTests):
     # Todo: we can generalize many of these tests for all decisions that can have
     # their state set
 
+    @typing.no_type_check
     def test_shape(self):
         model = Model()
 
@@ -962,9 +975,12 @@ class TestBinaryVariable(utils.SymbolTests):
         with model.to_file() as f:
             copy = Model.from_file(f)
 
-        for old, new in zip(binary_vars, copy.iter_decisions()):
+        new: dwave.optimization.symbols.BinaryVariable
+        for old, new in zip(binary_vars, copy.iter_decisions()):  # ty: ignore[invalid-assignment]
             self.assertEqual(old.shape(), new.shape())
-            for i in range(old.size()):
+            size: int = old.size()  # ty: ignore[invalid-assignment]
+            self.assertIsInstance(size, int)
+            for i in range(size):
                 self.assertTrue(np.all(old.lower_bound() == new.lower_bound()))
                 self.assertTrue(np.all(old.upper_bound() == new.upper_bound()))
                 self.assertEqual(old.sum_constraints(), new.sum_constraints())
@@ -1128,7 +1144,7 @@ class TestBroadcastTo(utils.SymbolTests):
             broadcast_to(x, (-1, 5))
 
         with self.assertRaises(ValueError):
-            broadcast_to(x, "hello")
+            broadcast_to(x, "hello")  # ty: ignore[invalid-argument-type]
 
         self.assertEqual(model.num_symbols(), 3)  # no side effects
 
@@ -1319,6 +1335,7 @@ class TestConstant(utils.SymbolTests):
         (sys.version_info.major, sys.version_info.minor) < (3, 12),
         "Python-level access to the buffer protocol requires Python 3.12+",
     )
+    @typing.no_type_check
     def test_buffer_flags(self):
         import inspect  # for the buffer flags
 
@@ -1907,6 +1924,7 @@ class TestDivide(utils.BinaryOpTests):
     def symbol_op(self, lhs, rhs):
         return safe_divide(lhs, rhs)
 
+    @typing.no_type_check
     def test_serialization_backward(self):
         """
         Given a model generated with 0.8.0 (before we made safe division default)
@@ -2027,7 +2045,7 @@ class TestDivide(utils.BinaryOpTests):
         b = model.constant(np.zeros((6, 4)))
 
         with self.assertRaises(TypeError):
-            a // b
+            a // b  # ty: ignore[unsupported-operator]
 
 
 class TestExp(utils.SymbolTests):
@@ -2223,7 +2241,7 @@ class TestInput(utils.SymbolTests):
         with self.assertRaisesRegex(
             RuntimeError, r"^InputNode must have state explicitly initialized"
         ):
-            model.objective.state()
+            model.objective_symbol.state()
 
     def test_bounds_and_integrality(self):
         model = Model()
@@ -2327,6 +2345,10 @@ class TestIntegerVariable(utils.SymbolTests):
         x = model.integer((2, 3), axes_sums_subject_to=[(0, ["<=", "=="], np.asarray([1, 2]))])
         self.assertEqual(x.sum_constraints(), [(0, ["<=", "=="], [1, 2])])
 
+    @typing.no_type_check
+    def test_sum_constraint_exceptions(self):
+        model = Model()
+
         # infeasible sum constraint
         with self.assertRaises(ValueError):
             model.integer((2, 2), upper_bound=2, sum_subject_to=[(">=", 9)])
@@ -2374,6 +2396,7 @@ class TestIntegerVariable(utils.SymbolTests):
     # Todo: we can generalize many of these tests for all decisions that can have
     # their state set
 
+    @typing.no_type_check
     def test_shape(self):
         model = Model()
 
@@ -2401,9 +2424,11 @@ class TestIntegerVariable(utils.SymbolTests):
         with model.to_file() as f:
             copy = Model.from_file(f)
 
-        for old, new in zip(integers, copy.iter_decisions()):
+        new: dwave.optimization.symbols.IntegerVariable
+        for old, new in zip(integers, copy.iter_decisions()):  # ty: ignore[invalid-assignment]
             self.assertEqual(old.shape(), new.shape())
-            for i in range(old.size()):
+            size: int = old.size()  # ty: ignore[invalid-assignment]
+            for i in range(size):
                 self.assertTrue(np.all(old.lower_bound() == new.lower_bound()))
                 self.assertTrue(np.all(old.upper_bound() == new.upper_bound()))
                 self.assertEqual(old.sum_constraints(), new.sum_constraints())
@@ -2949,17 +2974,17 @@ class TestLinearProgram(utils.SymbolTests):
 
         model.lock()
 
-        lp._set_state(0, [0, 1])
+        lp._set_state(0, [0, 1])  # ty: ignore[missing-attribute]
         np.testing.assert_array_equal(lp.state(), [0, 1])
         self.assertEqual(feas.state(), True)
         self.assertEqual(feas.state(), lp.feasible())
 
-        lp._set_state(0, [1, 0])
+        lp._set_state(0, [1, 0])  # ty: ignore[missing-attribute]
         np.testing.assert_array_equal(lp.state(), [1, 0])
         self.assertEqual(feas.state(), True)
         self.assertEqual(feas.state(), lp.feasible())
 
-        lp._set_state(0, [1, 1])
+        lp._set_state(0, [1, 1])  # ty: ignore[missing-attribute]
         np.testing.assert_array_equal(lp.state(), [1, 1])
         self.assertEqual(feas.state(), False)
         self.assertEqual(feas.state(), lp.feasible())
@@ -2987,7 +3012,7 @@ class TestLinearProgram(utils.SymbolTests):
             self.assertEqual(len(kwargs), 4)
 
             class Res:
-                pass
+                x: numpy.typing.NDArray
 
             res = Res()
             res.x = expected_x
@@ -3015,11 +3040,11 @@ class TestLinearProgram(utils.SymbolTests):
         # having established that the fallback works, let's make sure we're
         # pointing to scipy
         try:
-            import scipy
+            import scipy  # ty: ignore[import-not-found]
         except ImportError:
             return  # all done
 
-        self.assertIs(dwave.optimization.symbols.lp.linprog, scipy.optimize.linprog)
+        self.assertIs(dwave.optimization.symbols.lp.linprog, scipy.optimize.linprog)  # ty: ignore[missing-attribute]
 
     def test_infeasible_lp(self):
         model = dwave.optimization.Model()
@@ -3789,9 +3814,9 @@ class TestOr(utils.BinaryOpTests):
         self.assertEqual(cb.state(0), 1)
 
         with self.assertRaises(TypeError):
-            a | b
+            a | b  # ty: ignore[unsupported-operator]
         with self.assertRaises(AttributeError):
-            a.logical_or(b)
+            a.logical_or(b)  # ty: ignore[missing-attribute]
 
     def test_array_or(self):
         model = Model()
@@ -3830,7 +3855,7 @@ class TestPartialProd(utils.SymbolTests):
 
         with self.subTest(initial="howdy"):
             with self.assertRaises(TypeError):
-                A.prod(axis=1, initial="howdy")
+                A.prod(axis=1, initial="howdy")  # ty: ignore[invalid-argument-type]
             self.assertEqual(model.num_symbols(), 1)  # no side-effects
 
     def test_state(self):
@@ -3885,7 +3910,7 @@ class TestPartialSum(utils.SymbolTests):
 
         with self.subTest(initial="howdy"):
             with self.assertRaises(TypeError):
-                A.sum(axis=1, initial="howdy")
+                A.sum(axis=1, initial="howdy")  # ty: ignore[invalid-argument-type]
             self.assertEqual(model.num_symbols(), 1)  # no side-effects
 
     def test_state(self):
@@ -4314,9 +4339,9 @@ class TestRoll(utils.SymbolTests):
 
         # Shift typing
         with self.assertRaises(TypeError):
-            roll(x, shift="a")
+            roll(x, shift="a")  # ty: ignore[invalid-argument-type]
         with self.assertRaises(TypeError):
-            roll(x, shift=1.5)
+            roll(x, shift=1.5)  # ty: ignore[invalid-argument-type]
 
         # Invalid shifts
         with self.assertRaises(ValueError):
@@ -4476,7 +4501,7 @@ class TestSetVariable(utils.SymbolTests):
         self.assertEqual(info.max, 6)
         self.assertTrue(info.integral)
 
-        sizeinfo: dwave.optimization._model.ArraySizeInfo = info.size
+        sizeinfo: dwave.optimization._mixins.ArraySizeInfo = info.size  # ty: ignore[invalid-assignment]
         self.assertEqual(sizeinfo.multiplier, 1)
         self.assertEqual(sizeinfo.offset, 0)
         self.assertEqual(sizeinfo.symbol.id(), s.id())
@@ -4592,7 +4617,7 @@ class TestSize(utils.SymbolTests):
         model.states.resize(2)
 
         set_ = model.set(5)
-        length = set_.size()
+        length: dwave.optimization.symbols.Size = set_.size()  # ty: ignore[invalid-assignment]
 
         set_.set_state(0, [])
         set_.set_state(1, [0, 2, 3])
@@ -4927,9 +4952,9 @@ class TestXor(utils.BinaryOpTests):
         self.assertEqual(cb.state(0), 1)
 
         with self.assertRaises(TypeError):
-            a ^ b
+            a ^ b  # ty: ignore[unsupported-operator]
         with self.assertRaises(AttributeError):
-            a.logical_xor(b)
+            a.logical_xor(b)  # ty: ignore[missing-attribute]
 
     def test_array_xor(self):
         model = Model()
