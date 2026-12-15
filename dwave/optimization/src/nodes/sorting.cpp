@@ -56,8 +56,7 @@ ArgSortNode::ArgSortNode(ArrayNode* arr_ptr) :
         static_cast<double>(
             arr_ptr_->sizeinfo().max.value_or(std::numeric_limits<ssize_t>::max()) - 1
         )
-    ),
-    sizeinfo_(SizeInfo(arr_ptr_).substitute(1, true)) {
+    ) {
     add_predecessor_(arr_ptr);
 }
 
@@ -146,7 +145,6 @@ void ArgSortNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
 
     assert(index == 0);
     arr_ptr_ = array_ptr;
-    sizeinfo_ = SizeInfo(arr_ptr_).substitute(1, true);
 }
 
 void ArgSortNode::revert(State& state) const {
@@ -186,6 +184,6 @@ ssize_t ArgSortNode::size_diff(const State& state) const {
     return data_ptr_<ArgSortNodeData>(state)->size_diff();
 }
 
-SizeInfo ArgSortNode::sizeinfo() const { return this->sizeinfo_; }
+SizeInfo ArgSortNode::sizeinfo() const { return SizeInfo(arr_ptr_).substitute(1, true); }
 
 }  // namespace dwave::optimization

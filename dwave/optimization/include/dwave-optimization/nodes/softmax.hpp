@@ -77,8 +77,6 @@ class SoftMaxNode : public ArrayOutputMixin<EqualityMixin<ArrayNode>> {
  private:
     // these are redundant, but convenient
     const Array* arr_ptr_;
-
-    SizeInfo sizeinfo_;
 };
 
 }  // namespace dwave::optimization

@@ -60,9 +60,7 @@ struct SoftMaxNodeStateData : public ArrayNodeStateData {
 }  // namespace
 
 SoftMaxNode::SoftMaxNode(ArrayNode* arr_ptr) :
-    ArrayOutputMixin(arr_ptr->shape()),
-    arr_ptr_(arr_ptr),
-    sizeinfo_(SizeInfo(arr_ptr_).substitute(1, true)) {
+    ArrayOutputMixin(arr_ptr->shape()), arr_ptr_(arr_ptr) {
     add_predecessor_(arr_ptr);
 }
 
@@ -156,7 +154,6 @@ void SoftMaxNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
 
     assert(index == 0);
     arr_ptr_ = array_ptr;
-    sizeinfo_ = SizeInfo(arr_ptr_).substitute(1, true);
 }
 
 void SoftMaxNode::revert(State& state) const {
@@ -178,6 +175,6 @@ ssize_t SoftMaxNode::size_diff(const State& state) const {
     return data_ptr_<SoftMaxNodeStateData>(state)->size_diff();
 }
 
-SizeInfo SoftMaxNode::sizeinfo() const { return this->sizeinfo_; }
+SizeInfo SoftMaxNode::sizeinfo() const { return SizeInfo(arr_ptr_).substitute(1, true); }
 
 }  // namespace dwave::optimization

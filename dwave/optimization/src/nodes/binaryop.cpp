@@ -213,6 +213,27 @@ void BinaryOpNode<BinaryOp>::replace_predecessor_(ssize_t previous_index, Node* 
     assert(operands_[previous_index] != nullptr);
     // Update the SizeInfo
     sizeinfo_ = calculate_sizeinfo_(shape(), operands_[0], operands_[1]);
+    if (sizeinfo_.array_ptr) {
+        auto* node_ptr = const_cast<Node*>(dynamic_cast<const Node*>(sizeinfo_.array_ptr));
+        assert(node_ptr);
+        replace_predecessor_listened_(0, node_ptr);
+    }
+}
+
+template <class BinaryOp>
+void BinaryOpNode<BinaryOp>::replace_predecessor_listened_(ssize_t previous_index, Node* node_ptr) {
+    Node::replace_predecessor_listened_(previous_index, node_ptr);
+
+    // We should only have one of these, and only in the case that we are dynamic and have a
+    // SizeInfo pointing to something
+    assert(previous_index == 0);
+    assert(this->dynamic());
+    assert(sizeinfo_.array_ptr != nullptr);
+
+    const auto* array_ptr = dynamic_cast<const Array*>(node_ptr);
+    assert(array_ptr);
+    // Replace directly on the SizeInfo
+    sizeinfo_.array_ptr = array_ptr;
 }
 
 template <class BinaryOp>

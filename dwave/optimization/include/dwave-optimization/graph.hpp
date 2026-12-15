@@ -344,9 +344,9 @@ class Node {
     /// Return the successors of the node.
     const std::vector<SuccessorView>& successors() const { return successors_; }
 
-    /// Take the successors from `from` and make them successors of the node.
-    /// Note that this bypasses most checks! Use with extreme caution as it
-    /// make create undefined models.
+    /// Take the successors (regular and "listening") from `from` and make them successors of the
+    /// node. Note that this bypasses most checks! Use with extreme caution as it make create
+    /// undefined models.
     void take_successors(Node& from);
 
     /// The current topological index. Will be negative if unsorted.
@@ -391,6 +391,16 @@ class Node {
         this->predecessors_.emplace_back(predecessor);
     }
 
+    /// Add a listened-to predecessor node. Adds itself to the predecessor as a listening successor.
+    void add_predecessor_listened_(Node* predecessor) {
+        assert(
+            this->topological_index_ <= 0 &&
+            "cannot add a predecessor to a topologically sorted node"
+        );
+        predecessor->successors_listening_.emplace_back(this, this->predecessors_listened_.size());
+        this->predecessors_listened_.emplace_back(predecessor);
+    }
+
     template <std::derived_from<NodeStateData> StateData>
     StateData* data_ptr_(State& state) const {
         const ssize_t index = topological_index();
@@ -426,15 +436,33 @@ class Node {
     // Remove a successor. *Does not* remove itself from it's successor's predecessors.
     ssize_t remove_successor_(const Node* ptr);
 
+    // Remove a listening successor. *Does not* remove itself from it's successor's listened-to
+    // predecessors.
+    ssize_t remove_successor_listening_(const Node* ptr);
+
     // Replace the predecessor at `index` with the node specified by `node_ptr`.
     // Does not update `node_ptr`.
     virtual void replace_predecessor_(ssize_t index, Node* node_ptr);
+
+    // Replace the listened-to predecessor at `index` with the node specified by `node_ptr`.
+    // Does not update `node_ptr`.
+    virtual void replace_predecessor_listened_(ssize_t index, Node* node_ptr);
 
  private:
     ssize_t topological_index_ = -1;  // negative is unset
 
     std::vector<Node*> predecessors_;
     std::vector<SuccessorView> successors_;
+
+    // Listened-to and listening Predecessors and Successors:
+    // Separate from main predecessors and successors for state propagation.
+    // Two-way unlike holding onto a copy of the expired_ptr_
+
+    // Predecessors that this node may want to listen to for structural information;
+    // otherwise independent from the main state propagation machinery
+    std::vector<Node*> predecessors_listened_;
+    // Successors listening to this node for structural information
+    std::vector<SuccessorView> successors_listening_;
 
     // Used to signal whether the node is expired to observers. Should be set
     // to true when the Node is deallocated.

@@ -57,6 +57,15 @@ class BinaryOpNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, BinaryOpNo
 
         this->add_predecessor_(lhs_ptr);
         this->add_predecessor_(rhs_ptr);
+        if (sizeinfo_.array_ptr) {
+            // If our (fully-substituted) SizeInfo points to some Array, add it as a "listened"
+            // predecessor. SizeInfo::array_ptr points (as it should) to a const Array. We could
+            // chase down the predecessors to get a pointer to non-const, but const_cast seems safe
+            // enough
+            auto* node_ptr = const_cast<Node*>(dynamic_cast<const Node*>(sizeinfo_.array_ptr));
+            assert(node_ptr);
+            this->add_predecessor_listened_(node_ptr);
+        }
     }
 
     BinaryOpNode(ArrayNode* lhs_ptr, ArrayNode* rhs_ptr)
@@ -204,6 +213,13 @@ class BinaryOpNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, BinaryOpNo
         const Array* lhs_ptr,
         const Array* rhs_ptr
     ) {
+        // Full SizeInfo substitution can be expensive. Lets not do it more than we have to.
+        // However, if lhs or rhs is not dynamic, substitution is cheap (at most depth 1) -
+        // Thus, in all paths through this function we either need the fully substituted SizeInfo
+        // anyway or its cheap to calculate.
+        SizeInfo lhs_sizeinfo = lhs_ptr->sizeinfo().substitute_fully();
+        SizeInfo rhs_sizeinfo = rhs_ptr->sizeinfo().substitute_fully();
+
         // Do some checks to ensure these array nodes can be used together with this op
         // We support limited broadcasting - one side must be a scalar.
         // If one size is a scalar, we also support dynamic arrays.
@@ -214,9 +230,7 @@ class BinaryOpNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, BinaryOpNo
             // of this node, we do not need to check `lhs_ptr->shape()` against
             // `rhs_ptr->shape()` since `broadcast_shapes()` has certified that we
             // can broadcast safely.
-        } else if (
-            lhs_ptr->sizeinfo().substitute_fully() != rhs_ptr->sizeinfo().substitute_fully()
-        ) {
+        } else if (lhs_sizeinfo != rhs_sizeinfo) {
             throw std::invalid_argument("arrays must have the same size or one must be a scalar");
         } else if (
             lhs_ptr->shape().size() != rhs_ptr->shape().size() or
@@ -233,16 +247,14 @@ class BinaryOpNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, BinaryOpNo
         }
 
         if (lhs_ptr->dynamic() and rhs_ptr->dynamic()) {
-            assert(
-                lhs_ptr->sizeinfo().substitute_fully() == rhs_ptr->sizeinfo().substitute_fully()
-            );
-            return SizeInfo(lhs_ptr).substitute(1, true);
+            assert(lhs_sizeinfo == rhs_sizeinfo);
+            return lhs_sizeinfo;
         } else if (lhs_ptr->dynamic()) {
             assert(rhs_ptr->size() == 1);
-            return SizeInfo(lhs_ptr).substitute(1, true);
+            return lhs_sizeinfo;
         } else if (rhs_ptr->dynamic()) {
             assert(lhs_ptr->size() == 1);
-            return SizeInfo(rhs_ptr).substitute(1, true);
+            return rhs_sizeinfo;
         }
 
         // not possible for us to be dynamic and none of our predecessors to be
@@ -252,6 +264,8 @@ class BinaryOpNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, BinaryOpNo
 
     void replace_predecessor_(ssize_t previous_index, Node* node_ptr) override;
 
+    void replace_predecessor_listened_(ssize_t previous_index, Node* node_ptr) override;
+
     // There are redundant, because we could dynamic_cast each time from
     // predecessors(), but this is more performant
     std::array<Array*, 2> operands_;
@@ -259,6 +273,7 @@ class BinaryOpNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, BinaryOpNo
     const interval<double> domain_;  // the range of possible output values
     const bool integral_;            // whether the node will always output integral values
 
+    // Cached fully-substituted SizeInfo
     SizeInfo sizeinfo_;
 };
 

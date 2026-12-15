@@ -699,8 +699,8 @@ TEST_CASE("WhereNode") {
         CHECK_THAT(where_ptr->predecessors(), RangeEquals({c1_ptr, x1_ptr, y1_ptr}));
 
         THEN("SizeInfo is still valid") {
-            // The size of where_ptr is the size of the condition
-            CHECK(where_ptr->sizeinfo() == SizeInfo(c1_ptr));
+            // The size of where_ptr is the size of the (fully substituted) condition
+            CHECK(where_ptr->sizeinfo() == SizeInfo(c1_ptr).substitute_fully());
         }
     }
 }

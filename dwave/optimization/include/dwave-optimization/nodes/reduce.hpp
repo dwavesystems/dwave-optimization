@@ -96,7 +96,7 @@ class ReduceNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, ReduceNode<B
     ssize_t size(const State& state) const override;
 
     /// @copydoc Array::sizeinfo()
-    SizeInfo sizeinfo() const override { return sizeinfo_; };
+    SizeInfo sizeinfo() const override;
 
     /// @copydoc Array::size_diff()
     ssize_t size_diff(const State& state) const override;
@@ -125,8 +125,6 @@ class ReduceNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, ReduceNode<B
     // The minimum and maximum (inclusive) value that might be returned as well
     // as whether we're integral or not.
     const ValuesInfo values_info_;
-
-    SizeInfo sizeinfo_;
 
     // During propagation, we need to take a predecessor's `update` and apply
     // it to the correct `index` in the ReduceNode buffer. This method

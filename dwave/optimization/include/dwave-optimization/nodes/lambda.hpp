@@ -112,6 +112,8 @@ class AccumulateZipNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, Accum
  protected:
     void replace_predecessor_(ssize_t index, Node* node_ptr) override;
 
+    void replace_predecessor_listened_(ssize_t index, Node* node_ptr) override;
+
  private:
     double evaluate_expression_(State& register_) const;
 
@@ -124,6 +126,7 @@ class AccumulateZipNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, Accum
     array_or_double initial_;
     std::vector<ArrayNode*> operands_;
 
+    // Cached fully substituted SizeInfo
     SizeInfo sizeinfo_;
 };
 
@@ -201,13 +204,16 @@ class NaryExpressionOpNode
  protected:
     void replace_predecessor_(ssize_t index, Node* node_ptr) override;
 
+    void replace_predecessor_listened_(ssize_t index, Node* node_ptr) override;
+
  private:
     double evaluate_expression_(State& register_) const;
 
     std::shared_ptr<Graph> expression_ptr_;
     std::vector<ArrayNode*> operands_;
 
-    const SizeInfo sizeinfo_;
+    // Cached fully substituted SizeInfo
+    SizeInfo sizeinfo_;
 };
 
 }  // namespace dwave::optimization

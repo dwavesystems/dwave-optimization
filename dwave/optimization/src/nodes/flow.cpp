@@ -75,9 +75,11 @@ ExtractNode::ExtractNode(ArrayNode* condition_ptr, ArrayNode* arr_ptr) :
     ArrayOutputMixin({-1}),
     condition_ptr_(condition_ptr),
     arr_ptr_(arr_ptr),
-    values_info_(arr_ptr_),
-    sizeinfo_(this, 0, condition_ptr_->sizeinfo().max) {
-    if (condition_ptr_->sizeinfo() != arr_ptr_->sizeinfo()) {
+    values_info_(arr_ptr_) {
+    // We have to pay the cost of full substitution here, but our sizeinfo (SizeInfo(this, ...))
+    // is terminal in the chain of iterative substitution, so descendant nodes don't need to
+    // substitute their SizeInfo beyond this one.
+    if (not array_shape_equal(condition_ptr_, arr_ptr_)) {
         throw std::invalid_argument("condition and arr must have the same size");
     }
 
@@ -169,8 +171,6 @@ void ExtractNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
     if (index == 0) {
         condition_ptr_ = dynamic_cast<ArrayNode*>(node_ptr);
         assert(condition_ptr_ != nullptr);
-        // Could update sizeinfo_ - instead, we'll assert it would stay the same
-        assert(condition_ptr_->sizeinfo().max == sizeinfo_.max);
     } else {
         assert(index == 1);
         arr_ptr_ = dynamic_cast<ArrayNode*>(node_ptr);
@@ -198,7 +198,7 @@ ssize_t ExtractNode::size_diff(const State& state) const {
     return data_ptr_<ArrayNodeStateData>(state)->size_diff();
 }
 
-SizeInfo ExtractNode::sizeinfo() const { return this->sizeinfo_; }
+SizeInfo ExtractNode::sizeinfo() const { return SizeInfo(this, 0, condition_ptr_->sizeinfo().max); }
 
 /// WhereNode
 
@@ -279,7 +279,7 @@ SizeInfo wherenode_calculate_sizeinfo(const Array* node_ptr, const Array* condit
     if (condition_ptr->size() == 1) return SizeInfo(node_ptr);
 
     // all three predecessor arrays should be the same (dynamic) size
-    return SizeInfo(condition_ptr).substitute(1, true);
+    return condition_ptr->sizeinfo().substitute_fully();
 }
 }  // namespace
 
@@ -297,9 +297,8 @@ WhereNode::WhereNode(ArrayNode* condition_ptr, ArrayNode* x_ptr, ArrayNode* y_pt
     // Otherwise, we need all to be the same shape and size
     if (condition_ptr_->size() != 1) {
         same_shape(condition_ptr_, x_ptr_);  // x/y have already been checked
-        SizeInfo cond_size = condition_ptr_->sizeinfo().substitute_fully();
-        if (cond_size != x_ptr_->sizeinfo().substitute_fully() or
-            cond_size != y_ptr_->sizeinfo().substitute_fully()) {
+        if (sizeinfo_ != x_ptr_->sizeinfo().substitute_fully() or
+            sizeinfo_ != y_ptr_->sizeinfo().substitute_fully()) {
             throw std::invalid_argument(
                 "If condition is not of size 1, condition, x and y must all be the same size"
             );
@@ -309,6 +308,15 @@ WhereNode::WhereNode(ArrayNode* condition_ptr, ArrayNode* x_ptr, ArrayNode* y_pt
     add_predecessor_(condition_ptr);
     add_predecessor_(x_ptr);
     add_predecessor_(y_ptr);
+
+    if (sizeinfo_.array_ptr and sizeinfo_.array_ptr != this) {
+        // If our (fully-substituted) SizeInfo points to some (other) Array, add it as a "listened"
+        // predecessor. SizeInfo::array_ptr points (as it should) to a const Array. We could chase
+        // down the predecessors to get a pointer to non-const, but const_cast seems safe enough
+        auto* node_ptr = const_cast<Node*>(dynamic_cast<const Node*>(sizeinfo_.array_ptr));
+        assert(node_ptr);
+        add_predecessor_listened_(node_ptr);
+    }
 }
 
 double const* WhereNode::buff(const State& state) const {
@@ -416,7 +424,13 @@ void WhereNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
     if (index == 0) {
         condition_ptr_ = dynamic_cast<ArrayNode*>(node_ptr);
         assert(condition_ptr_ != nullptr);
+        // Update SizeInfo in case the new condition_ptr's predecessors have changed
         sizeinfo_ = wherenode_calculate_sizeinfo(this, condition_ptr_);
+        if (sizeinfo_.array_ptr and sizeinfo_.array_ptr != this) {
+            auto* node_ptr = const_cast<Node*>(dynamic_cast<const Node*>(sizeinfo_.array_ptr));
+            assert(node_ptr);
+            replace_predecessor_listened_(0, node_ptr);
+        }
     } else if (index == 1) {
         x_ptr_ = dynamic_cast<ArrayNode*>(node_ptr);
         assert(x_ptr_ != nullptr);
@@ -425,6 +439,21 @@ void WhereNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
         y_ptr_ = dynamic_cast<ArrayNode*>(node_ptr);
         assert(y_ptr_ != nullptr);
     }
+}
+
+void WhereNode::replace_predecessor_listened_(ssize_t previous_index, Node* node_ptr) {
+    Node::replace_predecessor_listened_(previous_index, node_ptr);
+
+    // We should only have one of these, and only in the case that we are dynamic and have a
+    // SizeInfo pointing to something
+    assert(previous_index == 0);
+    assert(this->dynamic());
+    assert(sizeinfo_.array_ptr != nullptr);
+
+    const auto* array_ptr = dynamic_cast<const Array*>(node_ptr);
+    assert(array_ptr);
+    // Replace directly on the SizeInfo
+    sizeinfo_.array_ptr = array_ptr;
 }
 
 void WhereNode::revert(State& state) const { data_ptr_<WhereNodeData>(state)->revert(); }
