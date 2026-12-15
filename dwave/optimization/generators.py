@@ -28,6 +28,7 @@ import typing
 import numpy as np
 import numpy.typing
 
+from dwave.optimization import symbols
 from dwave.optimization.mathematical import (
     add,
     exp,
@@ -169,7 +170,15 @@ def _from_constrained_quadratic_model(cqm) -> Model:
     return model
 
 
-def bin_packing(weights: numpy.typing.ArrayLike, capacity: float) -> Model:
+if typing.TYPE_CHECKING:
+    # The generators all return a Model, but annotated with additonal attributes
+    # and/or methods.
+    # To help the type checkers we tell (lie to) them that we return a different class.
+    class _BPPModel(Model):
+        items: symbols.DisjointBitSets
+
+
+def bin_packing(weights: numpy.typing.ArrayLike, capacity: float) -> _BPPModel:
     r"""Generate a model encoding a bin packing problem.
 
     The bin packing problem,
@@ -187,6 +196,8 @@ def bin_packing(weights: numpy.typing.ArrayLike, capacity: float) -> Model:
 
     Returns:
         A model encoding the BPP problem.
+        The decision variable (a :class:`~dwave.optimization.symbols.DisjointBitsSet`)
+        is accessible via ``model.items`` attribute.
 
     Notes:
         The model uses a :class:`~dwave.optimization.symbols.DisjointBitSets`
@@ -213,10 +224,10 @@ def bin_packing(weights: numpy.typing.ArrayLike, capacity: float) -> Model:
         items are in a second bin. The objective value for this solution is 2,
         as shown in the following code.
 
-        The :meth:`~dwave.optimization.model.Model.iter_decisions` method
-        obtains the decision variables of the generated model.
+        The model has been annotated with a ``.items`` attribute which holds
+        a reference to the decision variable.
 
-        >>> items = next(model.iter_decisions())
+        >>> items = model.items
 
         To test the solution above, set it in the model as the state of the
         decision variable. **Skip these next lines** if you have submitted your
@@ -255,11 +266,11 @@ def bin_packing(weights: numpy.typing.ArrayLike, capacity: float) -> Model:
     num_items = weights.shape[0]
 
     # Construct model
-    model = Model()
+    model: _BPPModel = Model()  # ty: ignore[invalid-assignment]
 
     # Create disjoint bit sets to represent bins
     max_bins = num_items
-    _, bins = model.disjoint_bit_sets(num_items, max_bins)
+    model.items, bins = model.disjoint_bit_sets(num_items, max_bins)
 
     # Ensure that the weight for each bin does not exceed capacity
     for i in range(max_bins):
@@ -275,6 +286,14 @@ def bin_packing(weights: numpy.typing.ArrayLike, capacity: float) -> Model:
     return model
 
 
+if typing.TYPE_CHECKING:
+    # The generators all return a Model, but annotated with additonal attributes
+    # and/or methods.
+    # To help the type checkers we tell (lie to) them that we return a different class.
+    class _CVRPModel(Model):
+        routes: symbols.DisjointLists
+
+
 def capacitated_vehicle_routing(
     demand: numpy.typing.ArrayLike,
     number_of_vehicles: int,
@@ -283,7 +302,7 @@ def capacitated_vehicle_routing(
     locations_x: numpy.typing.ArrayLike | None = None,
     locations_y: numpy.typing.ArrayLike | None = None,
     depot_x_y: numpy.typing.ArrayLike | None = None,
-) -> Model:
+) -> _CVRPModel:
     r"""Generate a model encoding a capacitated vehicle routing problem.
 
     The capacitated vehicle routing problem,
@@ -329,6 +348,8 @@ def capacitated_vehicle_routing(
 
     Returns:
         A model encoding the CVRP problem.
+        The decision variable (a :class:`~dwave.optimization.symbols.DisjointLists`)
+        is accessible via ``model.routes`` attribute.
 
     Notes:
         The model uses a :class:`~dwave.optimization.symbols.DisjointLists`
@@ -375,10 +396,10 @@ def capacitated_vehicle_routing(
         other vehicle visits the remaining sites. The objective value for this
         solution is :math:`\approx 424`, as shown in the following code.
 
-        The :meth:`~dwave.optimization.model.Model.iter_decisions` method
-        obtains the decision variables of the generated model.
+        The model has been annotated with a ``.items`` attribute which holds
+        a reference to the decision variable.
 
-        >>> routes = next(model.iter_decisions())
+        >>> routes = model.routes
 
         To test the solution above, set it in the model as the state of the
         decision variable. **Skip these next lines** if you have submitted your
@@ -524,7 +545,7 @@ def capacitated_vehicle_routing(
     num_customers = len(customer_demand)
 
     # Construct the model
-    model = Model()
+    model: _CVRPModel = Model()  # ty: ignore[invalid-assignment]
 
     # Add the constants
     customer_dist = model.constant(distance_matrix)
@@ -534,7 +555,7 @@ def capacitated_vehicle_routing(
     capacity = model.constant(vehicle_capacity)
 
     # Add the decision variable
-    routes = model.disjoint_lists_symbol(
+    model.routes = routes = model.disjoint_lists_symbol(
         primary_set_size=num_customers, num_disjoint_lists=number_of_vehicles
     )
 
@@ -571,7 +592,7 @@ def capacitated_vehicle_routing_with_time_windows(
     time_window_open: numpy.typing.ArrayLike,
     time_window_close: numpy.typing.ArrayLike,
     service_time: numpy.typing.ArrayLike,
-) -> Model:
+) -> _CVRPModel:
     r"""Generate a model encoding a capacitated vehicle routing problem with time windows.
 
     The capacitated vehicle routing problem with time windows,
@@ -612,6 +633,8 @@ def capacitated_vehicle_routing_with_time_windows(
 
     Returns:
         A model encoding the CVRPTW problem.
+        The decision variable (a :class:`~dwave.optimization.symbols.DisjointLists`)
+        is accessible via ``model.routes`` attribute.
 
     Notes:
         The model uses a :class:`~dwave.optimization.symbols.DisjointLists`
@@ -654,10 +677,10 @@ def capacitated_vehicle_routing_with_time_windows(
         other vehicle visits site :math:`1`. The objective value for this
         solution is :math:`\approx 103`, as shown in the following code.
 
-        The :meth:`~dwave.optimization.model.Model.iter_decisions` method
-        obtains the decision variables of the generated model.
+        The model has been annotated with a ``.routes`` attribute which holds
+        a reference to the decision variable.
 
-        >>> routes = next(model.iter_decisions())
+        >>> routes = model.routes
 
         To test the solution above, set it in the model as the state of the
         decision variable. **Skip these next lines** if you have submitted your
@@ -760,7 +783,7 @@ def capacitated_vehicle_routing_with_time_windows(
     num_customers = len(customer_demand)
 
     # Construct the model
-    model = Model()
+    model: _CVRPModel = Model()  # ty: ignore[invalid-assignment]
 
     # Add the constants
     time_distance_ext = np.zeros((num_customers + 1, num_customers + 1))
@@ -802,7 +825,7 @@ def capacitated_vehicle_routing_with_time_windows(
     one = model.constant(1)
 
     # Add the decision variable
-    routes = model.disjoint_lists_symbol(
+    model.routes = routes = model.disjoint_lists_symbol(
         primary_set_size=num_customers, num_disjoint_lists=number_of_vehicles
     )
 
@@ -913,7 +936,15 @@ def capacitated_vehicle_routing_with_time_windows(
     return model
 
 
-def flow_shop_scheduling(processing_times: numpy.typing.ArrayLike) -> Model:
+if typing.TYPE_CHECKING:
+    # The generators all return a Model, but annotated with additonal attributes
+    # and/or methods.
+    # To help the type checkers we tell (lie to) them that we return a different class.
+    class _FSSModel(Model):
+        order: symbols.ListVariable
+
+
+def flow_shop_scheduling(processing_times: numpy.typing.ArrayLike) -> _FSSModel:
     r"""Generate a model encoding a flow-shop scheduling problem.
 
     `Flow-shop scheduling <https://en.wikipedia.org/wiki/Flow-shop_scheduling>`_
@@ -940,6 +971,8 @@ def flow_shop_scheduling(processing_times: numpy.typing.ArrayLike) -> Model:
 
     Returns:
         A model encoding the flow-shop scheduling problem.
+        The decision variable (a :class:`~dwave.optimization.symbols.ListVariable`)
+        is accessible via ``model.order`` attribute.
 
     Notes:
         The model uses a :class:`~dwave.optimization.symbols.ListVariable`
@@ -962,10 +995,10 @@ def flow_shop_scheduling(processing_times: numpy.typing.ArrayLike) -> Model:
         objective value (makespan) for this solution is :math:`50`, as shown in
         the following code.
 
-        The :meth:`~dwave.optimization.model.Model.iter_decisions` method
-        obtains the decision variables of the generated model.
+        The model has been annotated with a ``.order`` attribute which holds
+        a reference to the decision variable.
 
-        >>> order = next(model.iter_decisions())
+        >>> order = model.order
 
         To test the solution above, set it in the model as the state of the
         decision variable. **Skip these next lines** if you have submitted your
@@ -1006,13 +1039,13 @@ def flow_shop_scheduling(processing_times: numpy.typing.ArrayLike) -> Model:
 
     num_machines, num_jobs = processing_times.shape
 
-    model = Model()
+    model: _FSSModel = Model()  # ty: ignore[invalid-assignment]
 
     # Add the constant processing-times matrix
     times = model.constant(processing_times)
 
     # The decision symbol is a num_jobs-long array of integer variables
-    order = model.list(num_jobs)
+    model.order = order = model.list(num_jobs)
 
     end_times = []
     for machine_m in range(num_machines):
@@ -1050,10 +1083,12 @@ def flow_shop_scheduling(processing_times: numpy.typing.ArrayLike) -> Model:
 
 
 if typing.TYPE_CHECKING:
-    # We return a `Model` from `job_shop_scheduling` but we annotate it with
-    # some additional methods. To help the type checkers we tell (lie to) them
-    # that we return a different class.
+    # The generators all return a Model, but annotated with additonal attributes
+    # and/or methods.
+    # To help the type checkers we tell (lie to) them that we return a different class.
     class _JSSModel(Model):
+        order: symbols.ListVariable
+
         def get_end_times(self, state_index: int): ...
         def get_global_task_ordering(self, state_index: int): ...
         def get_start_times(self, state_index: int): ...
@@ -1132,6 +1167,9 @@ def job_shop_scheduling(
               index of a state on the model, returns an :math:`n` by :math:`m` array of
               end times of each task of each job.
 
+        The decision variable (a :class:`~dwave.optimization.symbols.ListVariable`)
+        is accessible via ``model.order`` attribute.
+
     Notes:
         The model formulation has a single
         :class:`~dwave.optimization.symbols.ListVariable` decision variable of size
@@ -1188,10 +1226,10 @@ def job_shop_scheduling(
         minimizes the makespan. The makespan (objective value) is 7, as shown in
         the following code.
 
-        The :meth:`~dwave.optimization.model.Model.iter_decisions` method
-        obtains the decision variables of the generated model.
+        The model has been annotated with a ``.order`` attribute which holds
+        a reference to the decision variable.
 
-        >>> task_ordering = next(model.iter_decisions())
+        >>> task_ordering = model.order
 
         This gives the initial global task ordering from which the feasible
         final global task ordering is constructed.
@@ -1310,7 +1348,7 @@ def job_shop_scheduling(
     NO_TASK_ = model.constant(NO_TASK)
 
     # The only decision variable is a list containing the global ordering of all tasks
-    order = model.list(num_tasks)
+    model.order = order = model.list(num_tasks)
     mask = model.constant(np.repeat(np.arange(num_jobs) * num_machines, num_machines))
     mo = mask[order]
 
@@ -1371,11 +1409,19 @@ def job_shop_scheduling(
     return model
 
 
+if typing.TYPE_CHECKING:
+    # The generators all return a Model, but annotated with additonal attributes
+    # and/or methods.
+    # To help the type checkers we tell (lie to) them that we return a different class.
+    class _KnapsackModel(Model):
+        items: symbols.SetVariable
+
+
 def knapsack(
     values: numpy.typing.ArrayLike,
     weights: numpy.typing.ArrayLike,
     capacity: float,
-) -> Model:
+) -> _KnapsackModel:
     r"""Generate a model encoding a knapsack problem.
 
     The
@@ -1399,6 +1445,8 @@ def knapsack(
 
     Returns:
         A model encoding the knapsack problem.
+        The decision variable (a :class:`~dwave.optimization.symbols.SetVariable`)
+        is accessible via ``model.items`` attribute.
 
     Notes:
         The model generated uses a
@@ -1421,10 +1469,10 @@ def knapsack(
         for this solution is :math:`-1(20 + 40) = -60`, as shown in
         the following code.
 
-        The :meth:`~dwave.optimization.model.Model.iter_decisions` method
-        obtains the decision variables of the generated model.
+        The model has been annotated with a ``.items`` attribute which holds
+        a reference to the decision variable.
 
-        >>> items = next(model.iter_decisions())
+        >>> items = model.items
 
         To test the solution above, set it in the model as the state of the
         decision variable. **Skip these next lines** if you have submitted your
@@ -1459,13 +1507,13 @@ def knapsack(
         raise ValueError("`capacity` must be a positive number")
 
     # Construct the model
-    model = Model()
+    model: _KnapsackModel = Model()  # ty: ignore[invalid-assignment]
 
     W = model.constant(weights)
     # for minimization rather than maximization in the objective
     V = model.constant(-values)
 
-    items = model.set(num_items)
+    model.items = items = model.set(num_items)
 
     # add the capacity constraint
     model.add_constraint(W[items].sum() <= capacity)
@@ -1653,10 +1701,18 @@ else:
         return activation.reshape(-1)
 
 
+if typing.TYPE_CHECKING:
+    # The generators all return a Model, but annotated with additonal attributes
+    # and/or methods.
+    # To help the type checkers we tell (lie to) them that we return a different class.
+    class _QAPModel(Model):
+        locations: symbols.ListVariable
+
+
 def quadratic_assignment(
     distance_matrix: numpy.typing.ArrayLike,
     flow_matrix: numpy.typing.ArrayLike,
-) -> Model:
+) -> _QAPModel:
     r"""Generate a model encoding a quadratic assignment problem.
 
     The
@@ -1680,6 +1736,8 @@ def quadratic_assignment(
 
     Returns:
         A model encoding the quadratic-assignment problem.
+        The decision variable (a :class:`~dwave.optimization.symbols.ListVariable`)
+        is accessible via ``model.order`` attribute.
 
     Notes:
         The model generated uses a
@@ -1711,10 +1769,10 @@ def quadratic_assignment(
         for this solution is :math:`37`, as shown in
         the following code.
 
-        The :meth:`~dwave.optimization.model.Model.iter_decisions` method
-        obtains the decision variables of the generated model.
+        The model has been annotated with a ``.locations`` attribute which holds
+        a reference to the decision variable.
 
-        >>> locations = next(model.iter_decisions())
+        >>> locations = model.locations
 
         To test the solution above, set it in the model as the state of the
         decision variable. **Skip these next lines** if you have submitted your
@@ -1821,11 +1879,11 @@ def quadratic_assignment(
         raise ValueError("'distance_matrix' and 'flow_matrix' must have the same shape")
 
     # Construct the model
-    qap_model = Model()
+    qap_model: _QAPModel = Model()  # ty: ignore[invalid-assignment]
 
     # Represent the facility assignments efficiently using permutations of an ordered list
     num_facilities = distance_matrix.shape[0]
-    ordered_facilities = qap_model.list(num_facilities)
+    qap_model.locations = ordered_facilities = qap_model.list(num_facilities)
 
     # Add the constants
     DISTANCE_MATRIX = qap_model.constant(distance_matrix)
@@ -1840,9 +1898,17 @@ def quadratic_assignment(
     return qap_model
 
 
+if typing.TYPE_CHECKING:
+    # The generators all return a Model, but annotated with additonal attributes
+    # and/or methods.
+    # To help the type checkers we tell (lie to) them that we return a different class.
+    class _TSPModel(Model):
+        route: symbols.ListVariable
+
+
 def traveling_salesperson(
     distance_matrix: numpy.typing.ArrayLike,
-) -> Model:
+) -> _TSPModel:
     r"""Generate a model encoding a traveling-salesperson problem.
 
     The
@@ -1863,6 +1929,8 @@ def traveling_salesperson(
 
     Returns:
         A model encoding the traveling-salesperson problem.
+        The decision variable (a :class:`~dwave.optimization.symbols.ListVariable`)
+        is accessible via ``model.route`` attribute.
 
     Notes:
         The model generated uses a
@@ -1890,10 +1958,10 @@ def traveling_salesperson(
         objective value for the first solution is :math:`9` and for the second
         :math:`3`, as shown in the following code.\ [#]_
 
-        The :meth:`~dwave.optimization.model.Model.iter_decisions` method
-        obtains the decision variables of the generated model.
+        The model has been annotated with a ``.route`` attribute which holds
+        a reference to the decision variable.
 
-        >>> itinerary = next(model.iter_decisions())
+        >>> itinerary = model.route
 
         To test the solution above, set it in the model as the state of the
         decision variable. **Skip these next lines** if you have submitted your
@@ -1946,11 +2014,11 @@ def traveling_salesperson(
     )
 
     # Construct the model
-    tsp_model = Model()
+    tsp_model: _TSPModel = Model()  # ty: ignore[invalid-assignment]
 
     # Represent itineraries efficiently using permutations of an ordered list
     num_cities = distance_matrix.shape[0]
-    ordered_cities = tsp_model.list(num_cities)
+    tsp_model.route = ordered_cities = tsp_model.list(num_cities)
 
     # Add the constants
     DISTANCE_MATRIX = tsp_model.constant(distance_matrix)

@@ -17,6 +17,7 @@ import operator
 import os.path
 import pathlib
 import tempfile
+import typing
 import unittest
 
 import numpy as np
@@ -180,7 +181,7 @@ class TestArraySymbol(unittest.TestCase):
             self.assertIsInstance(x**3, dwave.optimization.symbols.NaryMultiply)
             self.assertIsInstance(x**4, dwave.optimization.symbols.NaryMultiply)
             self.assertIsInstance(x**5, dwave.optimization.symbols.NaryMultiply)
-            self.assertIs(x.__pow__(UnknownType()), NotImplemented)
+            self.assertIs(x.__pow__(UnknownType()), NotImplemented)  # ty: ignore[invalid-argument-type]
 
         with self.subTest("__truediv__"):
             model_ = Model()
@@ -336,20 +337,20 @@ class TestModel(unittest.TestCase):
         model.states.resize(1)
 
         model.minimize(model.constant(5))
-        self.assertEqual(model.objective.state(), 5)
+        self.assertEqual(model.objective_symbol.state(), 5)
 
         model.minimize(model.constant([6]))
-        self.assertEqual(model.objective.state(), 6)
+        self.assertEqual(model.objective_symbol.state(), 6)
 
         model.minimize(model.constant([[7]]))
-        self.assertEqual(model.objective.state(), 7)
+        self.assertEqual(model.objective_symbol.state(), 7)
 
     def test_objective(self):
         model = Model()
 
         x = model.list(5)
         model.objective = x.sum()  # the same as minimize
-        model.objective += 1
+        model.objective += 1  # ty: ignore[unsupported-operator]
 
         # setting in this way should survive serialization
         with model.to_file() as f:
@@ -358,7 +359,40 @@ class TestModel(unittest.TestCase):
 
         # It cannot be set to the wrong type
         with self.assertRaises(TypeError):
-            model.objective = "hello"
+            model.objective = "hello"  # ty: ignore[invalid-assignment]
+
+    def test_objective_symbol(self):
+        with self.subTest("read, objective unset, unlocked"):
+            model = Model()
+            sym = model.objective_symbol
+            self.assertIsInstance(sym, dwave.optimization.symbols.Constant)
+            np.testing.assert_array_equal(sym.state(), 0)
+
+        with self.subTest("read, objective unset, locked"):
+            model = Model()
+            with model.lock(), self.assertRaises(ValueError):
+                model.objective_symbol  # noqa: B018
+
+        with self.subTest("read, objective set, unlocked"):
+            model = Model()
+            x = model.binary()
+            model.minimize(x)
+            self.assertEqual(model.objective_symbol.id(), x.id())
+
+        with self.subTest("read, objective set, locked"):
+            model = Model()
+            x = model.binary()
+            model.minimize(x)
+            with model.lock():
+                self.assertEqual(model.objective_symbol.id(), x.id())
+
+        with self.subTest("set, objective unset, unlocked"):
+            model = Model()
+            model.objective_symbol += model.constant(5)
+
+            model.states.resize(1)
+            with model.lock():
+                np.testing.assert_array_equal(model.objective_symbol.state(), 5)
 
     def test_remove_redundant_symbols(self):
         model = Model()
@@ -459,6 +493,7 @@ class TestModel(unittest.TestCase):
         model.constant(np.arange(25).reshape(5, 5))
         self.assertEqual(model.state_size(), 25 * 8)
 
+    @typing.no_type_check
     def test_to_networkx(self):
         try:
             import networkx as nx
@@ -485,6 +520,7 @@ class TestModel(unittest.TestCase):
         # graph created is deterministic
         self.assertTrue(nx.utils.graphs_equal(G, model.to_networkx()))
 
+    @typing.no_type_check
     def test_to_networkx_multigraph(self):
         try:
             import networkx as nx
@@ -507,6 +543,7 @@ class TestModel(unittest.TestCase):
         # graph created is deterministic
         self.assertTrue(nx.utils.graphs_equal(G, model.to_networkx()))
 
+    @typing.no_type_check
     def test_to_networkx_objective_and_constraints(self):
         try:
             import networkx  # noqa: F401
@@ -546,7 +583,8 @@ class TestModelSerialization(unittest.TestCase):
 
                 new.lock()
                 new.states.resize(3)
-                a, *_ = new.iter_symbols()
+                a: dwave.optimization.symbols.ListVariable
+                a, *_ = new.iter_symbols()  # ty: ignore[invalid-assignment]
                 a.set_state(0, [2, 4, 3, 1, 0])
                 # don't set state 1
                 a.state(2)  # default initialize
@@ -570,7 +608,7 @@ class TestModelSerialization(unittest.TestCase):
             with tempfile.TemporaryDirectory() as dirname:
                 fname = os.path.join(dirname, "temp.nl")
 
-                model.into_file(fname.encode("ascii"))
+                model.into_file(fname.encode("ascii"))  # ty: ignore[invalid-argument-type]
 
                 new = Model.from_file(fname)
 
@@ -668,7 +706,9 @@ class TestModelSerialization(unittest.TestCase):
             new = Model.from_file(f)
 
         self.assertEqual(new.num_nodes(), 2)
-        x, y = new.iter_symbols()
+        x: dwave.optimization.symbols.ListVariable
+        y: dwave.optimization.symbols.ListVariable
+        x, y = new.iter_symbols()  # ty: ignore[invalid-assignment]
         self.assertEqual(x.shape(), a.shape())
         self.assertEqual(y.shape(), b.shape())
 
@@ -685,7 +725,8 @@ class TestModelSerialization(unittest.TestCase):
                 with model.to_file(max_num_states=model.states.size()) as f:
                     new = Model.from_file(f)
 
-                (a,) = new.iter_symbols()
+                a: dwave.optimization.symbols.ListVariable
+                (a,) = new.iter_symbols()  # ty: ignore[invalid-assignment]
                 self.assertEqual(new.states.size(), 3)
                 np.testing.assert_array_equal(a.state(0), x.state(0))
                 self.assertFalse(a.has_state(1))

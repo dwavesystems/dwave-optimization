@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+import typing
 import unittest
 import warnings
 
@@ -24,19 +25,20 @@ try:
     # let's ignore import warnings from dimod.
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        import dimod
+        import dimod  # ty: ignore[import-not-found]
 except ImportError:
     dimod_found = False
 else:
     dimod_found = True
 
 try:
-    import sklearn
+    import sklearn  # ty: ignore[import-not-found]
 except ImportError:
     sklearn = None
 
 import dwave.optimization
 import dwave.optimization.generators
+from dwave.optimization import symbols
 from dwave.optimization.generators import _require
 
 if np.version.release:
@@ -88,14 +90,15 @@ class TestBinPacking(unittest.TestCase):
         self.assertEqual(model.num_constraints(), 4)
         self.assertEqual(model.is_locked(), True)
 
-        items = next(model.iter_decisions())
+        items: symbols.DisjointBitSets = next(model.iter_decisions())  # ty: ignore[invalid-assignment]
+        self.assertIsInstance(items, symbols.DisjointBitSets)
         capacity_constraint = next(model.iter_constraints())
         model.states.resize(2)
         items.set_state(0, [[1, 0, 1, 0], [0, 1, 0, 1], [0, 0, 0, 0], [0, 0, 0, 0]])
         items.set_state(1, [[1, 1, 1, 1], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]])
-        self.assertEqual(model.objective.state(0), 2.0)
+        self.assertEqual(model.objective_symbol.state(0), 2.0)
         self.assertEqual(capacity_constraint.state(0), 1.0)
-        self.assertEqual(model.objective.state(1), 1.0)
+        self.assertEqual(model.objective_symbol.state(1), 1.0)
         self.assertEqual(capacity_constraint.state(1), 0.0)
 
     def test_serialization(self):
@@ -293,10 +296,10 @@ class TestCapacitatedVehicleRouting(unittest.TestCase):
         self.assertEqual(model.is_locked(), True)
 
         model.states.resize(1)
-        route = next(model.iter_decisions())
-        self.assertEqual(route.num_disjoint_lists(), 2)
-        route.set_state(0, [[0], [1]])
-        self.assertEqual(model.objective.state(0), 10)
+        routes = model.routes
+        self.assertEqual(routes.num_disjoint_lists(), 2)
+        routes.set_state(0, [[0], [1]])
+        self.assertEqual(model.objective_symbol.state(0), 10)
 
         # Depot at (0, 1.5) from demand[0] == 0
         model = dwave.optimization.generators.capacitated_vehicle_routing(
@@ -308,10 +311,10 @@ class TestCapacitatedVehicleRouting(unittest.TestCase):
         )
 
         model.states.resize(1)
-        route = next(model.iter_decisions())
-        self.assertEqual(route.num_disjoint_lists(), 2)
-        route.set_state(0, [[0], []])
-        self.assertEqual(model.objective.state(0), 6)
+        routes = model.routes
+        self.assertEqual(routes.num_disjoint_lists(), 2)
+        routes.set_state(0, [[0], []])
+        self.assertEqual(model.objective_symbol.state(0), 6)
 
         # Depot at (3, 2) from depot_x_y
         model = dwave.optimization.generators.capacitated_vehicle_routing(
@@ -324,10 +327,10 @@ class TestCapacitatedVehicleRouting(unittest.TestCase):
         )
 
         model.states.resize(1)
-        route = next(model.iter_decisions())
-        self.assertEqual(route.num_disjoint_lists(), 2)
-        route.set_state(0, [[0], [1]])
-        self.assertEqual(model.objective.state(0), 10)
+        routes = model.routes
+        self.assertEqual(routes.num_disjoint_lists(), 2)
+        routes.set_state(0, [[0], [1]])
+        self.assertEqual(model.objective_symbol.state(0), 10)
 
         # Test asymmetric distances
         model = dwave.optimization.generators.capacitated_vehicle_routing(
@@ -338,118 +341,41 @@ class TestCapacitatedVehicleRouting(unittest.TestCase):
         )
 
         model.states.resize(1)
-        route = next(model.iter_decisions())
-        self.assertEqual(route.num_disjoint_lists(), 2)
-        route.set_state(0, [[0], [1]])
-        self.assertEqual(model.objective.state(0), 10)
+        routes = model.routes
+        self.assertEqual(routes.num_disjoint_lists(), 2)
+        routes.set_state(0, [[0], [1]])
+        self.assertEqual(model.objective_symbol.state(0), 10)
 
     def test_cvrplib_P_n19_k2(self):
         # http://vrp.atd-lab.inf.puc-rio.br/media/com_vrp/instances/P/P-n19-k2.vrp
+        locations_x = [30, 37, 49, 52, 31, 52, 42, 52, 57, 62, 42, 27, 43, 58, 37, 61, 62, 63, 45]
+        locations_y = [40, 52, 43, 64, 62, 33, 41, 41, 58, 42, 57, 68, 67, 27, 69, 33, 63, 69, 35]
         model = dwave.optimization.generators.capacitated_vehicle_routing(
-            locations_x=[
-                30,
-                37,
-                49,
-                52,
-                31,
-                52,
-                42,
-                52,
-                57,
-                62,
-                42,
-                27,
-                43,
-                58,
-                37,
-                61,
-                62,
-                63,
-                45,
-            ],
-            locations_y=[
-                40,
-                52,
-                43,
-                64,
-                62,
-                33,
-                41,
-                41,
-                58,
-                42,
-                57,
-                68,
-                67,
-                27,
-                69,
-                33,
-                63,
-                69,
-                35,
-            ],
+            locations_x=locations_x,
+            locations_y=locations_y,
             demand=[0, 19, 30, 16, 23, 11, 31, 15, 28, 14, 8, 7, 14, 19, 11, 26, 17, 6, 15],
             number_of_vehicles=2,
             vehicle_capacity=160,
         )
 
         model.states.resize(1)
-        route = next(model.iter_decisions())
-        route.set_state(
+        model.routes.set_state(
             0,
             [
                 [i - 1 for i in [4, 11, 14, 12, 3, 17, 16, 8, 6]],
                 [i - 1 for i in [18, 5, 13, 15, 9, 7, 2, 10, 1]],
             ],
         )
-        self.assertGreater(model.objective.state(0), 212)
-        self.assertLess(model.objective.state(0), 213)
+        self.assertGreater(model.objective_symbol.state(0), 212)
+        self.assertLess(model.objective_symbol.state(0), 213)
 
     def test_serialization(self):
         # http://vrp.atd-lab.inf.puc-rio.br/media/com_vrp/instances/P/P-n19-k2.vrp
+        locations_x = [30, 37, 49, 52, 31, 52, 42, 52, 57, 62, 42, 27, 43, 58, 37, 61, 62, 63, 45]
+        locations_y = [40, 52, 43, 64, 62, 33, 41, 41, 58, 42, 57, 68, 67, 27, 69, 33, 63, 69, 35]
         model = dwave.optimization.generators.capacitated_vehicle_routing(
-            locations_x=[
-                30,
-                37,
-                49,
-                52,
-                31,
-                52,
-                42,
-                52,
-                57,
-                62,
-                42,
-                27,
-                43,
-                58,
-                37,
-                61,
-                62,
-                63,
-                45,
-            ],
-            locations_y=[
-                40,
-                52,
-                43,
-                64,
-                62,
-                33,
-                41,
-                41,
-                58,
-                42,
-                57,
-                68,
-                67,
-                27,
-                69,
-                33,
-                63,
-                69,
-                35,
-            ],
+            locations_x=locations_x,
+            locations_y=locations_y,
             demand=[0, 19, 30, 16, 23, 11, 31, 15, 28, 14, 8, 7, 14, 19, 11, 26, 17, 6, 15],
             number_of_vehicles=2,
             vehicle_capacity=160,
@@ -464,49 +390,11 @@ class TestCapacitatedVehicleRouting(unittest.TestCase):
 
     def test_state_serialization(self):
         # http://vrp.atd-lab.inf.puc-rio.br/media/com_vrp/instances/P/P-n19-k2.vrp
+        locations_x = [30, 37, 49, 52, 31, 52, 42, 52, 57, 62, 42, 27, 43, 58, 37, 61, 62, 63, 45]
+        locations_y = [40, 52, 43, 64, 62, 33, 41, 41, 58, 42, 57, 68, 67, 27, 69, 33, 63, 69, 35]
         model = dwave.optimization.generators.capacitated_vehicle_routing(
-            locations_x=[
-                30,
-                37,
-                49,
-                52,
-                31,
-                52,
-                42,
-                52,
-                57,
-                62,
-                42,
-                27,
-                43,
-                58,
-                37,
-                61,
-                62,
-                63,
-                45,
-            ],
-            locations_y=[
-                40,
-                52,
-                43,
-                64,
-                62,
-                33,
-                41,
-                41,
-                58,
-                42,
-                57,
-                68,
-                67,
-                27,
-                69,
-                33,
-                63,
-                69,
-                35,
-            ],
+            locations_x=locations_x,
+            locations_y=locations_y,
             demand=[0, 19, 30, 16, 23, 11, 31, 15, 28, 14, 8, 7, 14, 19, 11, 26, 17, 6, 15],
             number_of_vehicles=2,
             vehicle_capacity=160,
@@ -514,9 +402,7 @@ class TestCapacitatedVehicleRouting(unittest.TestCase):
 
         model.states.resize(1)
 
-        (routes,) = model.iter_decisions()
-
-        routes.set_state(
+        model.routes.set_state(
             0,
             [
                 [i - 1 for i in [4, 11, 14, 12, 3, 17, 16, 8, 6]],
@@ -527,8 +413,8 @@ class TestCapacitatedVehicleRouting(unittest.TestCase):
         # just smoke test
         with model.states.to_file() as f:
             model.states.from_file(f)
-        self.assertGreater(model.objective.state(0), 212)
-        self.assertLess(model.objective.state(0), 213)
+        self.assertGreater(model.objective_symbol.state(0), 212)
+        self.assertLess(model.objective_symbol.state(0), 213)
 
 
 class TestCapacitatedVehicleRoutingTimeWindow(unittest.TestCase):
@@ -695,10 +581,10 @@ class TestCapacitatedVehicleRoutingTimeWindow(unittest.TestCase):
         self.assertEqual(model.is_locked(), True)
 
         model.states.resize(1)
-        route = next(model.iter_decisions())
-        self.assertEqual(route.num_disjoint_lists(), 2)
-        route.set_state(0, [[0], [1]])
-        self.assertEqual(model.objective.state(0), 15)
+        routes = model.routes
+        self.assertEqual(routes.num_disjoint_lists(), 2)
+        routes.set_state(0, [[0], [1]])
+        self.assertEqual(model.objective_symbol.state(0), 15)
 
         # Test asymmetric distances
         model = dwave.optimization.generators.capacitated_vehicle_routing_with_time_windows(
@@ -712,10 +598,10 @@ class TestCapacitatedVehicleRoutingTimeWindow(unittest.TestCase):
         )
 
         model.states.resize(1)
-        route = next(model.iter_decisions())
-        self.assertEqual(route.num_disjoint_lists(), 2)
-        route.set_state(0, [[0], [1]])
-        self.assertEqual(model.objective.state(0), 10)
+        routes = model.routes
+        self.assertEqual(routes.num_disjoint_lists(), 2)
+        routes.set_state(0, [[0], [1]])
+        self.assertEqual(model.objective_symbol.state(0), 10)
 
     def test_serialization(self):
         model = dwave.optimization.generators.capacitated_vehicle_routing_with_time_windows(
@@ -759,15 +645,14 @@ class TestCapacitatedVehicleRoutingTimeWindow(unittest.TestCase):
 
         model.states.resize(1)
 
-        (routes,) = model.iter_decisions()
-
+        routes = model.routes
         routes.set_state(0, [[i - 1 for i in [1, 2]], [i - 1 for i in [3]]])
 
         # just smoke test
         with model.states.to_file() as f:
             model.states.from_file(f)
-        self.assertGreater(model.objective.state(0), 110)
-        self.assertLess(model.objective.state(0), 115)
+        self.assertGreater(model.objective_symbol.state(0), 110)
+        self.assertLess(model.objective_symbol.state(0), 115)
 
 
 @unittest.skipUnless(dimod_found, "No dimod installed")
@@ -793,10 +678,10 @@ class TestFlowShopScheduling(unittest.TestCase):
         self.assertEqual(model.is_locked(), True)
 
         model.states.resize(1)
-        order = next(model.iter_decisions())
+        order = model.order
         self.assertEqual(order.size(), 3)
         order.set_state(0, [0, 1, 2])
-        self.assertEqual(model.objective.state(0), 55)
+        self.assertEqual(model.objective_symbol.state(0), 55)
 
     def test_non_integer_processing_times(self):
         processing_times = np.asarray([[10, 5, 7], [20, 10, 15]], dtype=float) / 2
@@ -812,10 +697,10 @@ class TestFlowShopScheduling(unittest.TestCase):
         self.assertEqual(model.is_locked(), True)
 
         model.states.resize(1)
-        order = next(model.iter_decisions())
+        order = model.order
         self.assertEqual(order.size(), 3)
         order.set_state(0, [0, 1, 2])
-        self.assertAlmostEqual(model.objective.state(0), 55 / 2)
+        self.assertAlmostEqual(model.objective_symbol.state(0), 55 / 2)
 
     def test_serialization(self):
         processing_times = [[10, 5, 7], [20, 10, 15]]
@@ -840,7 +725,7 @@ class TestJobShopScheduling(unittest.TestCase):
 
         model.states.resize(1)
 
-        order = next(model.iter_decisions())
+        order = model.order
 
         for order_state in [
             [4, 5, 0, 7, 3, 9, 6, 8, 2, 1],
@@ -850,7 +735,7 @@ class TestJobShopScheduling(unittest.TestCase):
         ]:
             order.set_state(0, order_state)
             self.assertTrue(np.all(model.get_global_task_ordering(0) == np.arange(10)))
-            self.assertEqual(model.objective.state(0), 10)
+            self.assertEqual(model.objective_symbol.state(0), 10)
 
     def test_single_machine(self):
         times = np.ones((3, 1))
@@ -860,12 +745,12 @@ class TestJobShopScheduling(unittest.TestCase):
 
         model.states.resize(1)
 
-        order = next(model.iter_decisions())
+        order = model.order
 
         for order_state in [[2, 1, 0], [2, 0, 1], [1, 2, 0], [1, 0, 2], [0, 2, 1], [0, 1, 2]]:
             order.set_state(0, order_state)
             self.assertTrue(np.all(model.get_global_task_ordering(0) == order_state))
-            self.assertEqual(model.objective.state(0), 3)
+            self.assertEqual(model.objective_symbol.state(0), 3)
 
     def test_3x10(self):
         times = np.arange(30).reshape((3, 10))
@@ -880,7 +765,7 @@ class TestJobShopScheduling(unittest.TestCase):
 
         model.states.resize(1)
 
-        order = next(model.iter_decisions())
+        order = model.order
 
         order.set_state(
             0,
@@ -957,7 +842,7 @@ class TestJobShopScheduling(unittest.TestCase):
                 )
             )
         )
-        self.assertEqual(model.objective.state(0), 247)
+        self.assertEqual(model.objective_symbol.state(0), 247)
 
         order.set_state(
             0,
@@ -1033,7 +918,7 @@ class TestJobShopScheduling(unittest.TestCase):
                 )
             )
         )
-        self.assertEqual(model.objective.state(0), 245)
+        self.assertEqual(model.objective_symbol.state(0), 245)
 
     def test_input_checking(self):
         # empty
@@ -1080,14 +965,14 @@ class TestKnapsack(unittest.TestCase):
         self.assertEqual(model.num_constraints(), 1)
         self.assertEqual(model.is_locked(), True)
 
-        items = next(model.iter_decisions())
+        items = model.items
         capacity_constraint = next(model.iter_constraints())
         model.states.resize(2)
         items.set_state(0, [3])
         items.set_state(1, [0, 1, 2])
-        self.assertEqual(model.objective.state(0), -40.0)
+        self.assertEqual(model.objective_symbol.state(0), -40.0)
         self.assertEqual(capacity_constraint.state(0), 1.0)
-        self.assertEqual(model.objective.state(1), -60.0)
+        self.assertEqual(model.objective_symbol.state(1), -60.0)
         self.assertEqual(capacity_constraint.state(1), 0.0)
 
     def test_serialization(self):
@@ -1118,6 +1003,7 @@ class TestPredict(unittest.TestCase):
             X_symbol.set_state(0, X_test)
             np.testing.assert_array_almost_equal(y_symbol.state(), estimator.predict(X_test))
 
+    @typing.no_type_check
     def classifier(
         self,
         X_shape: tuple[int, int],
@@ -1157,6 +1043,7 @@ class TestPredict(unittest.TestCase):
 
         return clf, X_test
 
+    @typing.no_type_check
     def regressor(
         self,
         X_shape: tuple[int, int],
@@ -1204,6 +1091,7 @@ class TestPredict(unittest.TestCase):
                 )
                 self.check_predict(regr, X_test)
 
+    @typing.no_type_check
     def test_doctest(self):
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", sklearn.exceptions.ConvergenceWarning)
@@ -1264,6 +1152,7 @@ class TestPredict(unittest.TestCase):
 
             assert np.array_equal(best_state, [[0, 1, 1, 1, 1]])
 
+    @typing.no_type_check
     def test_exceptions(self):
         with self.subTest("wrong number of features"):
             clf, _ = self.classifier((10, 5))
@@ -1338,10 +1227,10 @@ class TestQuadraticAssignment(unittest.TestCase):
         self.assertEqual(model.is_locked(), True)
 
         model.states.resize(1)
-        order = next(model.iter_decisions())
-        self.assertEqual(order.size(), 3)
-        order.set_state(0, [0, 1, 2])
-        self.assertEqual(model.objective.state(0), 43)
+        locations = model.locations
+        self.assertEqual(locations.size(), 3)
+        locations.set_state(0, [0, 1, 2])
+        self.assertEqual(model.objective_symbol.state(0), 43)
 
     def test_serialization(self):
         distance_matrix = [[0, 5, 3], [5, 0, 2], [3, 2, 0]]
@@ -1363,15 +1252,15 @@ class TestTravelingSalesperson(unittest.TestCase):
         D = [[0, 3, 1], [1, 0, 3], [3, 1, 0]]
 
         tsp = dwave.optimization.generators.traveling_salesperson(D)
-        (route,) = tsp.iter_decisions()
+        route = tsp.route
 
         tsp.states.resize(2)
 
         route.set_state(0, [0, 1, 2])
         route.set_state(1, [2, 1, 0])
 
-        self.assertEqual(tsp.objective.state(0), 9)
-        self.assertEqual(tsp.objective.state(1), 3)
+        self.assertEqual(tsp.objective_symbol.state(0), 9)
+        self.assertEqual(tsp.objective_symbol.state(1), 3)
 
     def test_exceptions(self):
         with self.subTest("rectangular distance matrix"):
@@ -1383,23 +1272,23 @@ class TestTravelingSalesperson(unittest.TestCase):
         D = [[1, 3, 1], [1, 2, 3], [3, 1, 3]]
 
         tsp = dwave.optimization.generators.traveling_salesperson(D)
-        (route,) = tsp.iter_decisions()
+        route = tsp.route
 
         tsp.states.resize(1)
 
         route.set_state(0, [0, 1, 2])
 
-        self.assertEqual(tsp.objective.state(0), 9)  # diagonal doesn't contribute
+        self.assertEqual(tsp.objective_symbol.state(0), 9)  # diagonal doesn't contribute
 
     def test_scalar(self):
         # this is silly, but valid
         tsp = dwave.optimization.generators.traveling_salesperson(0)
-        (route,) = tsp.iter_decisions()
+        route = tsp.route
 
         tsp.states.resize(1)
 
         route.set_state(0, [0])
-        self.assertEqual(tsp.objective.state(0), 0)
+        self.assertEqual(tsp.objective_symbol.state(0), 0)
 
     def test_serialization(self):
         D = [[0, 1, 2, 3, 4], [1, 0, 5, 6, 7], [2, 5, 0, 8, 9], [3, 6, 8, 0, 10], [4, 7, 9, 10, 0]]

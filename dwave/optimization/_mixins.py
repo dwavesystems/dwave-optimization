@@ -634,7 +634,7 @@ class _ModelMixin:
         file: str | os.PathLike[str] | typing.BinaryIO,
         *,
         check_header: bool = True,
-        substitute: collections.abc.Mapping[str, collections.abc.Callable[..., type]] | None = None,
+        substitute: collections.abc.Mapping[str, collections.abc.Callable[...]] | None = None,
         lock: bool = False,
     ) -> typing.Self:
         """Construct a model from the given file.
@@ -1304,6 +1304,9 @@ class _ModelMixin:
 
         return version, model_info
 
+    @abc.abstractmethod
+    def is_locked(self) -> bool: ...
+
     def list(
         self: Model,
         n: int,
@@ -1365,6 +1368,45 @@ class _ModelMixin:
             min_size = max_size
 
         return ListVariable(self, n, min_size, max_size)
+
+    @abc.abstractmethod
+    def minimize(self, value: ArraySymbol): ...
+
+    @property
+    @abc.abstractmethod
+    def objective(self) -> ArraySymbol | None: ...
+
+    @objective.setter
+    @abc.abstractmethod
+    def objective(self, value: ArraySymbol): ...
+
+    @property
+    def objective_symbol(self) -> ArraySymbol:
+        """Objective to be minimized, as an :class:`~dwave.optimization.model.ArraySymbol`.
+
+        Unlike :attr:`.objective` which may be :obj:`None`, this property will
+        always be an :class:`~dwave.optimization.model.ArraySymbol`.
+
+        If no objective has been set, a new :class:`~dwave.optimization.symbols.Constant`
+        is added and returned.
+
+        Raises:
+            ValueError: If no objective has been set and the model is locked (:meth:`.is_locked`).
+
+        See Also:
+            :attr:`.objective`: May be :obj:`None`, but never adds a symbol to the model.
+        """
+        if (obj := self.objective) is not None:
+            return obj
+
+        if self.is_locked():
+            raise ValueError("no objective set and cannot add a symbol to a locked model")
+
+        return self.constant(0)
+
+    @objective_symbol.setter
+    def objective_symbol(self, value: ArraySymbol):
+        self.minimize(value)
 
     # dev note: the typing is underspecified, but it would be quite complex to fully
     # specify the linear/quadratic so let's leave it alone for now.

@@ -22,7 +22,7 @@ class AccumulateZip(ArraySymbol):
         self,
         expression: Expression,
         operands: Sequence[ArraySymbol],
-        initial: float | ArraySymbol,
+        initial: float | ArraySymbol = 0,
     ): ...
 
 class BinaryExpressionOp(ArraySymbol):
