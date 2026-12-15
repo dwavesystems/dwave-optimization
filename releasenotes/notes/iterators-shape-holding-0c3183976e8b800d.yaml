@@ -1,0 +1,8 @@
+---
+features:
+  - |
+    Change C++ ``BufferIterator`` to hold its shape and stride, rather than
+    using observing (and non-owning) pointers.
+upgrade:
+  - |
+    Change C++ ``BufferIterator`` to default-construct to an empty 1D iterator.

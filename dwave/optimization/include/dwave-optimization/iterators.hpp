@@ -85,8 +85,8 @@ requires(
     BufferIterator(BufferIterator&& other) noexcept :
         ptr_(std::exchange(other.ptr_, nullptr)),
         format_(std::exchange(other.format_, FormatCharacter::double_)),
-        ndim_(std::exchange(other.ndim_, 0)),
-        shapeinfo_(std::move(other.shapeinfo_)) {}
+        ndim_(std::exchange(other.ndim_, 1)),
+        shapeinfo_(std::exchange(other.shapeinfo_, {.inline_ = {}})) {}
 
     /// Construct a `BufferIterator` from a pointer, shape, and strides.
     BufferIterator(From* ptr, ssize_t ndim, const ssize_t* shape, const ssize_t* strides) noexcept
@@ -187,9 +187,8 @@ requires(
     BufferIterator& operator=(BufferIterator&& other) noexcept {
         ptr_ = std::exchange(other.ptr_, nullptr);
         format_ = std::exchange(other.format_, FormatCharacter::double_);
-        ndim_ = std::exchange(other.ndim_, 0);
-        shapeinfo_ = std::move(other.shapeinfo_);  // because other.ndim_ is now 0, this is OK
-
+        ndim_ = std::exchange(other.ndim_, 1);
+        shapeinfo_ = std::exchange(other.shapeinfo_, {.inline_ = {}});
         return *this;
     }
 
@@ -264,6 +263,7 @@ requires(
     BufferIterator& operator-=(difference_type rhs) { return *this += -rhs; }
 
     /// Equality comparison between two buffer iterators.
+    /// Not defined when they don't have the same size and shape!
     friend bool operator==(const BufferIterator& lhs, const BufferIterator& rhs) {
         // Check that lhs and rhs are consistent with each other.
         assert(lhs.ndim_ == rhs.ndim_);
@@ -547,7 +547,7 @@ requires(
     FormatCharacter format_ = FormatCharacter::double_;
 
     static constexpr ssize_t INLINE_NDIM_ = 2;
-    ssize_t ndim_ = 0;
+    ssize_t ndim_ = 1;  // default to an empty 1D iterator
     union {
         ssize_t inline_[INLINE_NDIM_ * 3];
         ssize_t* heap_;

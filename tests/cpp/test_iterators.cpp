@@ -202,6 +202,11 @@ TEMPLATE_PRODUCT_TEST_CASE(
     SECTION("BufferIterator<...>()") {
         auto it = TestType();
 
+        // Defaults to a 1D length-0 iterator
+        CHECK_THAT(it.location(), RangeEquals({0}));
+        CHECK_THAT(it.shape(), RangeEquals({0}));
+        CHECK_THAT(it.strides(), RangeEquals({0}));
+
         CHECK(it == std::default_sentinel);
         CHECK(std::default_sentinel == it);
         CHECK_FALSE(it != std::default_sentinel);
@@ -220,9 +225,7 @@ TEMPLATE_PRODUCT_TEST_CASE(
         CHECK(it - TestType() == 0);
         CHECK(TestType() - it == 0);
 
-        CHECK(it + 1 == it);  // does nothing
-
-        CHECK_THAT(it.location(), RangeEquals(std::vector<ssize_t>{}));
+        CHECK(it + 1 != it);  // the location is incremented
     }
 }
 
@@ -365,22 +368,32 @@ TEST_CASE("BufferIterator") {
             auto it1 = BufferIterator<const double, const double>();
             auto it2 = BufferIterator<const double>(values.data(), shape, strides);
 
-            CHECK_THAT(it1.location(), RangeEquals(std::vector<ssize_t>{}));
-            CHECK_THAT(it2.location(), RangeEquals(std::vector<ssize_t>{0}));
+            ++it2;  // increment it2 so the location is not default
+
+            CHECK_THAT(it2.location(), RangeEquals({1}));
+            CHECK_THAT(it2.shape(), RangeEquals(shape));
+            CHECK_THAT(it2.strides(), RangeEquals(strides));
 
             SECTION("Move construction") {
                 auto it3 = BufferIterator<const double, const double>(std::move(it2));
 
-                CHECK_THAT(it1.location(), RangeEquals(std::vector<ssize_t>{}));
-                CHECK_THAT(it2.location(), RangeEquals(std::vector<ssize_t>{}));
-                CHECK_THAT(it3.location(), RangeEquals(std::vector<ssize_t>{0}));
+                CHECK_THAT(it3.location(), RangeEquals({1}));
+                CHECK_THAT(it3.shape(), RangeEquals(shape));
+                CHECK_THAT(it3.strides(), RangeEquals(strides));
+
+                // it2 is left in the default state
+                CHECK(it2 == BufferIterator<const double, const double>());
             }
 
             SECTION("Move assignment") {
                 it1 = std::move(it2);
 
-                CHECK_THAT(it1.location(), RangeEquals(std::vector<ssize_t>{0}));
-                CHECK_THAT(it2.location(), RangeEquals(std::vector<ssize_t>{}));
+                CHECK_THAT(it1.location(), RangeEquals({1}));
+                CHECK_THAT(it1.shape(), RangeEquals(shape));
+                CHECK_THAT(it1.strides(), RangeEquals(strides));
+
+                // it2 is left in the default state
+                CHECK(it2 == BufferIterator<const double, const double>());
             }
         }
 
