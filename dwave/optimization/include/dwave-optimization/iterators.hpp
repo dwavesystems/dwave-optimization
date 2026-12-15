@@ -73,7 +73,7 @@ requires(
     /// Copy constructor
     BufferIterator(const BufferIterator& other) noexcept :
         ptr_(other.ptr_), format_(other.format_), ndim_(other.ndim_), shapeinfo_(other.shapeinfo_) {
-        assert(ndim_ >= 0);
+        assert(ndim_ >= 1);
 
         if (INLINE_NDIM_ < ndim_) [[unlikely]] {
             shapeinfo_.heap_ = new ssize_t[3 * ndim_];
@@ -89,42 +89,14 @@ requires(
         shapeinfo_(std::exchange(other.shapeinfo_, {.inline_ = {}})) {}
 
     /// Construct a `BufferIterator` from a pointer, shape, and strides.
-    BufferIterator(From* ptr, ssize_t ndim, const ssize_t* shape, const ssize_t* strides) noexcept
-        requires(DType<std::remove_const_t<From>>)
-        : ptr_(ptr), format_(format_of<From>()), ndim_(ndim), shapeinfo_() {
-        assert(ndim_ >= 0);
-
-        if (ndim_ <= INLINE_NDIM_) [[likely]] {
-            for (ssize_t axis = 0; axis < ndim_; ++axis) {
-                shapeinfo_.inline_[axis] = shape[axis];
-                shapeinfo_.inline_[axis + INLINE_NDIM_] = strides[axis];
-                // should have already been initialized
-                assert(shapeinfo_.inline_[axis + 2 * INLINE_NDIM_] == 0);
-            }
-        } else {
-            shapeinfo_.heap_ = new ssize_t[3 * ndim_];
-            for (ssize_t axis = 0; axis < ndim_; ++axis) {
-                shapeinfo_.heap_[axis] = shape[axis];
-                shapeinfo_.heap_[axis + ndim_] = strides[axis];
-                shapeinfo_.heap_[axis + 2 * ndim_] = 0;
-            }
-        }
-
-        // there is an edge case where if the shape contains any zeros we want our
-        // loc to point to the end because we're an empty iterator
-        for (ssize_t axis = 0; axis < ndim_; ++axis) {
-            if (shape[axis] == 0) {
-                loc_()[0] = shape[0];
-                break;
-            }
-        }
-    }
-    template <typename T>
-    requires(DType<std::remove_const_t<T>>)
-    BufferIterator(T* ptr, ssize_t ndim, const ssize_t* shape, const ssize_t* strides) noexcept
-        requires(not DType<std::remove_const_t<From>>)
-        : ptr_(ptr), format_(format_of<T>()), ndim_(ndim), shapeinfo_() {
-        assert(ndim_ >= 0);
+    BufferIterator(
+        DTypeLike auto* ptr,
+        ssize_t ndim,
+        const ssize_t* shape,
+        const ssize_t* strides
+    ) noexcept requires(std::convertible_to<decltype(ptr), From*>)
+        : ptr_(ptr), format_(format_of<decltype(*ptr)>()), ndim_(ndim), shapeinfo_() {
+        assert(ndim_ >= 1);
 
         if (ndim_ <= INLINE_NDIM_) [[likely]] {
             for (ssize_t axis = 0; axis < ndim_; ++axis) {
@@ -153,10 +125,12 @@ requires(
 
     /// Convenience constructor when using shape/strides specified as spans (or things that can
     /// be read using a span).
-    template <typename T>
-    requires(OptionalDType<std::remove_const_t<T>>)
-    BufferIterator(T* ptr, std::span<const ssize_t> shape, std::span<const ssize_t> strides) :
-        BufferIterator(ptr, shape.size(), shape.data(), strides.data()) {
+    BufferIterator(
+        DTypeLike auto* ptr,
+        std::span<const ssize_t> shape,
+        std::span<const ssize_t> strides
+    ) requires(std::convertible_to<decltype(ptr), From*>)
+        : BufferIterator(ptr, shape.size(), shape.data(), strides.data()) {
         assert(std::ranges::size(shape) == std::ranges::size(strides));
     }
 
