@@ -125,7 +125,7 @@ __all__ = [
     "where",
 ]
 
-__version__ = "0.8.1.dev"
+__version__ = "0.8.1"
 
 
 def get_include() -> str:
