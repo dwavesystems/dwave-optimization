@@ -231,6 +231,10 @@ jobs:
     parameters:
       gcc-version:
         type: string
+      optimization:
+        type: string
+      force-fallback:
+        type: string
 
     docker:
       - image: gcc:<< parameters.gcc-version >>
@@ -239,7 +243,7 @@ jobs:
       - checkout
 
       - run:
-          name: install python requirements
+          name: install Python and Valgrind
           command: |
             apt update
             apt install python3-pip python3-venv -y
@@ -257,32 +261,30 @@ jobs:
           name: run c++ tests with meson
           command: |
             . env/bin/activate
-            meson setup _build -Dbuildtype=debug -Dwerror=true
+            meson setup _build -Dbuildtype=custom -Ddebug=true -Dwerror=true \
+              -Doptimization=<< parameters.optimization >> \
+              -Dforce-fallback=<< parameters.force-fallback >>
             meson test -C _build
 
-      - run: &run-cpp-tests-with-valgrind
+      - run:
           name: run c++ tests with valgrind
           command: |
             valgrind --error-exitcode=1 ./_build/tests/cpp/tests-all
-
-      - run: &run-cpp-fallback-tests
-          name: run c++ tests with meson
-          command: |
-            . env/bin/activate
-            meson configure _build -Dforce-fallback=true
-            meson test -C _build
-
-      - run: *run-cpp-tests-with-valgrind
 
   cpp-macOS:
     macos:
       xcode: 26.6  # latest 26.x as of October 2026; scipy_openblas64==0.3.34.237.2 doesn't work on 27.x
 
+    parameters:
+      optimization:
+        type: string
+      force-fallback:
+        type: string
+
     steps:
       - checkout
       - run: *install-requirements
       - run: *run-cpp-tests
-      - run: *run-cpp-fallback-tests
 
   serialization:
     docker:
@@ -457,11 +459,18 @@ workflows:
             - python-linux
       - check-formatting
       - cpp-gcc:
-          name: cpp-gcc-<< matrix.gcc-version >>
+          name: cpp gcc-<< matrix.gcc-version >> optimization=<< matrix.optimization >> force-fallback=<< matrix.force-fallback >>
           matrix:
             parameters:
               gcc-version: ["14", "latest"]
-      - cpp-macOS
+              optimization: ["0", "3"]
+              force-fallback: ["false", "true"]
+      - cpp-macOS:
+          name: cpp macOS optimization=<< matrix.optimization >> force-fallback=<< matrix.force-fallback >>
+          matrix:
+            parameters:
+              optimization: ["0", "3"]
+              force-fallback: ["false", "true"]
       - serialization:
           requires:
             - python-linux
