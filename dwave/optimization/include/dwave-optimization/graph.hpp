@@ -282,7 +282,7 @@ class Node {
         int index;  // the index of self in the successor
     };
 
-    Node() noexcept : expired_ptr_(new bool(false)) {}
+    Node() = default;
     virtual ~Node() { *expired_ptr_ = true; }
 
     // Nodes cannot be moved or copied.
@@ -444,7 +444,7 @@ class Node {
 
     // Used to signal whether the node is expired to observers. Should be set
     // to true when the Node is deallocated.
-    std::shared_ptr<bool> expired_ptr_;
+    std::shared_ptr<bool> expired_ptr_ = std::make_shared<bool>(false);
 };
 
 template <class NodeType, class... Args>
