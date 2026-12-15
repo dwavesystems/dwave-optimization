@@ -142,7 +142,7 @@ class ConstantNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, ConstantNo
         }
 
         // allocate the vector and populate it from the range
-        std::unique_ptr<double[]> ptr = std::make_unique<double[]>(size);
+        std::unique_ptr<double[]> ptr = size ? std::make_unique<double[]>(size) : nullptr;
         std::copy(values.begin(), std::next(values.begin(), size), ptr.get());
         return OwningDataSource(std::move(ptr));
     }
