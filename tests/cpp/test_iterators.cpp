@@ -22,15 +22,14 @@
 #include <utility>
 #include <vector>
 
-#include <catch2/benchmark/catch_benchmark_all.hpp>
+#include <catch2/benchmark/catch_benchmark.hpp>
+#include <catch2/benchmark/catch_chronometer.hpp>
 #include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <catch2/matchers/catch_matchers.hpp>
 #include <catch2/matchers/catch_matchers_all.hpp>
 
-#include "catch2/benchmark/catch_benchmark.hpp"
-#include "catch2/benchmark/catch_chronometer.hpp"
-#include "catch2/matchers/catch_matchers.hpp"
 #include "dwave-optimization/common.hpp"
 #include "dwave-optimization/iterators.hpp"
 #include "dwave-optimization/typing.hpp"
@@ -180,24 +179,26 @@ TEMPLATE_PRODUCT_TEST_CASE(
 ) {
     using To = TestType::value_type;
 
-    static_assert(std::is_nothrow_constructible<TestType>::value);
-    static_assert(std::is_nothrow_copy_constructible<TestType>::value);
-    static_assert(std::is_nothrow_move_constructible<TestType>::value);
-    static_assert(std::is_nothrow_copy_assignable<TestType>::value);
-    static_assert(std::is_nothrow_move_assignable<TestType>::value);
+    STATIC_REQUIRE(std::is_nothrow_constructible<TestType>::value);
+    STATIC_REQUIRE(std::is_nothrow_copy_constructible<TestType>::value);
+    STATIC_REQUIRE(std::is_nothrow_move_constructible<TestType>::value);
+    STATIC_REQUIRE(std::is_nothrow_copy_assignable<TestType>::value);
+    STATIC_REQUIRE(std::is_nothrow_move_assignable<TestType>::value);
 
-    static_assert(std::random_access_iterator<TestType>);
-    static_assert(not std::contiguous_iterator<TestType>);
+    STATIC_REQUIRE(std::random_access_iterator<TestType>);
+    STATIC_REQUIRE(not std::contiguous_iterator<TestType>);
 
     // BufferIterator is always an input iterator
-    static_assert(std::input_iterator<TestType>);
+    STATIC_REQUIRE(std::input_iterator<TestType>);
 
     // But it's only sometimes an output iterator
     if constexpr (not std::is_const<To>::value) {
-        static_assert(std::output_iterator<TestType, To>);
+        STATIC_REQUIRE(std::output_iterator<TestType, To>);
     } else {
-        static_assert(not std::output_iterator<TestType, To>);
+        STATIC_REQUIRE(not std::output_iterator<TestType, To>);
     }
+
+    STATIC_REQUIRE(std::sized_sentinel_for<std::default_sentinel_t, TestType>);
 
     SECTION("BufferIterator<...>()") {
         auto it = TestType();
@@ -244,7 +245,7 @@ TEMPLATE_LIST_TEST_CASE("BufferIterator", "", DTypes) {
             auto it = BufferIterator<const double, const void>(buffer.data(), shape, strides);
 
             // the output of the iterator is double as requested
-            static_assert(std::same_as<decltype(*it), double>);
+            STATIC_REQUIRE(std::same_as<decltype(*it), double>);
 
             CHECK_THAT(std::ranges::subrange(it, it + buffer.size()), RangeEquals(buffer));
         }
@@ -257,9 +258,9 @@ TEMPLATE_LIST_TEST_CASE("BufferIterator", "", DTypes) {
 
             // the output of the iterator is double as requested
             if constexpr (std::same_as<TestType, double>) {
-                static_assert(std::same_as<decltype(*it), const double&>);
+                STATIC_REQUIRE(std::same_as<decltype(*it), const double&>);
             } else {
-                static_assert(std::same_as<decltype(*it), double>);
+                STATIC_REQUIRE(std::same_as<decltype(*it), double>);
             }
 
             CHECK_THAT(std::ranges::subrange(it, it + buffer.size()), RangeEquals(buffer));
@@ -269,7 +270,7 @@ TEMPLATE_LIST_TEST_CASE("BufferIterator", "", DTypes) {
             auto it = BufferIterator<TestType, TestType>(buffer.data(), shape, strides);
 
             // the output of the iterator is a non-const reference
-            static_assert(std::same_as<decltype(*it), TestType&>);
+            STATIC_REQUIRE(std::same_as<decltype(*it), TestType&>);
 
             CHECK_THAT(std::ranges::subrange(it, it + buffer.size()), RangeEquals(buffer));
 
@@ -289,7 +290,7 @@ TEMPLATE_LIST_TEST_CASE("BufferIterator", "", DTypes) {
             auto it = BufferIterator<const TestType, const void>(buffer.data(), shape, strides);
 
             // the output of the iterator is TestType as requested
-            static_assert(std::same_as<decltype(*it), TestType>);
+            STATIC_REQUIRE(std::same_as<decltype(*it), TestType>);
 
             for (const double& val : buffer) {
                 CHECK(*it == static_cast<TestType>(val));
@@ -392,7 +393,8 @@ TEST_CASE("BufferIterator") {
                 CHECK_THAT(it1.shape(), RangeEquals(shape));
                 CHECK_THAT(it1.strides(), RangeEquals(strides));
 
-                // it2 is left in the default state
+                // it2 is left in a valid state. As a technical detail it's equal
+                // to what it1 was, i.e. empty
                 CHECK(it2 == BufferIterator<const double, const double>());
             }
         }

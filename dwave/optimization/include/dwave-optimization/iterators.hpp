@@ -177,10 +177,7 @@ requires(
 
     /// Move assignment
     BufferIterator& operator=(BufferIterator&& other) noexcept {
-        ptr_ = std::exchange(other.ptr_, nullptr);
-        format_ = std::exchange(other.format_, FormatCharacter::double_);
-        ndim_ = std::exchange(other.ndim_, 1);
-        shapeinfo_ = std::exchange(other.shapeinfo_, {.inline_ = {}});
+        swap(*this, other);
         return *this;
     }
 
@@ -189,7 +186,7 @@ requires(
         if (INLINE_NDIM_ < ndim_) [[unlikely]] {
             delete[] shapeinfo_.heap_;
         }
-    };
+    }
 
     /// Dereference the iterator. When `To` matches `From` this can return
     /// a reference, otherwise it returns a value.
@@ -274,7 +271,7 @@ requires(
 
     /// Equality comparison between the iterator and the default sentinel
     friend bool operator==(const BufferIterator& lhs, std::default_sentinel_t) {
-        if (lhs.ndim_ <= 0) return true;
+        assert(0 < lhs.ndim_);
         assert(lhs.shape_()[0] >= 0 && "only defined for non-dynamic shapes");
         return lhs.loc_()[0] >= lhs.shape_()[0];
     }
@@ -344,8 +341,7 @@ requires(
 
     /// Return the number of steps from `rhs` to the end.
     friend difference_type operator-(std::default_sentinel_t, const BufferIterator& rhs) {
-        if (rhs.ndim_ <= 0) return 0;
-
+        assert(0 < rhs.ndim_);
         difference_type difference = 0;
         difference_type step = 1;
         const ssize_t* rhs_loc = rhs.loc_();
@@ -363,13 +359,20 @@ requires(
         return -(std::default_sentinel - lhs);
     }
 
+    /// Return the location in the shaped array that the iterator currently
+    /// points to.
+    std::span<const ssize_t> location() const { return std::span<const ssize_t>(loc_(), ndim_); }
+
     std::span<const ssize_t> shape() const { return std::span<const ssize_t>(shape_(), ndim_); }
 
     std::span<const ssize_t> strides() const { return std::span<const ssize_t>(strides_(), ndim_); }
 
-    /// Return the location in the shaped array that the iterator currently
-    /// points to.
-    std::span<const ssize_t> location() const { return std::span<const ssize_t>(loc_(), ndim_); }
+    friend void swap(BufferIterator& lhs, BufferIterator& rhs) noexcept {
+        std::swap(lhs.ptr_, rhs.ptr_);
+        std::swap(lhs.format_, rhs.format_);
+        std::swap(lhs.ndim_, rhs.ndim_);
+        std::swap(lhs.shapeinfo_, rhs.shapeinfo_);
+    }
 
  private:
     void increment_multi_(shape_like auto&& multi_increment) {
@@ -408,8 +411,7 @@ requires(
         From** const ptr,
         std::conditional<UpdateLoc, ssize_t* const, const ssize_t* const>::type loc
     ) const {
-        if (n == 0) return;      // no increments to apply, exit early
-        if (ndim_ == 0) return;  // incrementing a scalar does nothing
+        if (n == 0) return;  // no increments to apply, exit early
 
         assert(ndim_ > 0);  // negative ndim is not defined
 
@@ -543,7 +545,7 @@ requires(
     union {
         ssize_t inline_[INLINE_NDIM_ * 3];
         ssize_t* heap_;
-    } shapeinfo_;
+    } shapeinfo_ = {.inline_{}};
 };
 
 }  // namespace dwave::optimization
