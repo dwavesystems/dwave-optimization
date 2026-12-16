@@ -15,13 +15,19 @@
 #pragma once
 
 #include <algorithm>
+#include <cstddef>
+#include <initializer_list>
 #include <memory>
+#include <ranges>
 #include <span>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
 #include "dwave-optimization/array.hpp"
+#include "dwave-optimization/common.hpp"
 #include "dwave-optimization/graph.hpp"
+#include "dwave-optimization/state.hpp"
 
 namespace dwave::optimization {
 
@@ -68,10 +74,10 @@ class ConstantNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, ConstantNo
     /// it as the given shape
     template <std::ranges::sized_range Range>
     ConstantNode(Range&& values, std::initializer_list<ssize_t> shape) :
-        ConstantNode(from_range(std::forward<Range>(values), shape), shape) {}
+        ConstantNode(from_range_(std::forward<Range>(values), shape), shape) {}
     template <std::ranges::sized_range Range>
     ConstantNode(Range&& values, const std::span<const ssize_t> shape) :
-        ConstantNode(from_range(std::forward<Range>(values), shape), shape) {}
+        ConstantNode(from_range_(std::forward<Range>(values), shape), shape) {}
 
     // Stateless access to the underlying data.
     std::span<const double> data() const noexcept {
@@ -115,24 +121,27 @@ class ConstantNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, ConstantNo
     void revert(State&) const noexcept override {}
 
  private:
-    struct OwningDataSource : public DataSource {
-        OwningDataSource(std::unique_ptr<const double[]>&& owning_ptr) :
+    class OwningDataSource_ : public DataSource {
+     public:
+        OwningDataSource_(std::unique_ptr<const double[]>&& owning_ptr) :
             data_(std::move(owning_ptr)) {}
+
         const double* get() const { return data_.get(); }
 
+     private:
         std::unique_ptr<const double[]> data_;
     };
 
     // An owning pointer to an array. In this case the ConstantNode will manage the lifespan
     // of the array.
-    ConstantNode(OwningDataSource&& data_source, std::initializer_list<ssize_t> shape);
+    ConstantNode(OwningDataSource_&& data_source, std::initializer_list<ssize_t> shape);
 
-    ConstantNode(OwningDataSource&& data_source, const std::span<const ssize_t> shape);
+    ConstantNode(OwningDataSource_&& data_source, const std::span<const ssize_t> shape);
 
     // Create a unique_ptr<double[]> built from the given range of values holding
     // the values of the array.
     template <std::ranges::sized_range Range>
-    static OwningDataSource from_range(Range&& values, const std::span<const ssize_t> shape) {
+    static OwningDataSource_ from_range_(Range&& values, const std::span<const ssize_t> shape) {
         const ssize_t size = shape_to_size(shape);
         if (size < 0) {
             throw std::invalid_argument("ConstantNode cannot be dynamic");
@@ -144,7 +153,7 @@ class ConstantNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, ConstantNo
         // allocate the vector and populate it from the range
         std::unique_ptr<double[]> ptr = std::make_unique<double[]>(size);
         std::copy(values.begin(), std::next(values.begin(), size), ptr.get());
-        return OwningDataSource(std::move(ptr));
+        return OwningDataSource_(std::move(ptr));
     }
 
     // The beginning of the array data. The ConstantNode is unusual because it

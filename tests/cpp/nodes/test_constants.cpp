@@ -12,9 +12,16 @@
 //    See the License for the specific language governing permissions and
 //    limitations under the License.
 
+#include <algorithm>
+#include <initializer_list>
+#include <stdexcept>
+#include <vector>
+
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers.hpp>
 #include <catch2/matchers/catch_matchers_all.hpp>
 
+#include "dwave-optimization/common.hpp"
 #include "dwave-optimization/graph.hpp"
 #include "dwave-optimization/nodes/constants.hpp"
 
@@ -26,7 +33,7 @@ TEST_CASE("ConstantNode") {
     auto graph = Graph();
 
     GIVEN("A default-constructed constant node") {
-        auto ptr = graph.emplace_node<ConstantNode>();
+        auto* ptr = graph.emplace_node<ConstantNode>();
 
         THEN("The graph tracks the constant specially") {
             CHECK_THAT(graph.constants(), RangeEquals({ptr}));
@@ -49,7 +56,7 @@ TEST_CASE("ConstantNode") {
 
     GIVEN("A constant node copied from a vector") {
         std::vector<double> values = {30, 10, 40, 20};
-        auto ptr = graph.emplace_node<ConstantNode>(values);
+        auto* ptr = graph.emplace_node<ConstantNode>(values);
 
         THEN("It copies the values into a 1d array") {
             CHECK(ptr->ndim() == 1);
@@ -76,7 +83,7 @@ TEST_CASE("ConstantNode") {
 
     GIVEN("A constant node copied from a vector with a reshape") {
         std::vector<double> values = {30, 10, 40, 20, 50};  // deliberately too large
-        auto ptr = graph.emplace_node<ConstantNode>(values, std::initializer_list<ssize_t>{2, 2});
+        auto* ptr = graph.emplace_node<ConstantNode>(values, std::initializer_list<ssize_t>{2, 2});
 
         THEN("It acts as a 2d array") {
             CHECK(ptr->ndim() == 2);
@@ -96,7 +103,7 @@ TEST_CASE("ConstantNode") {
     }
 
     GIVEN("A constant node representing a single value") {
-        auto ptr = graph.emplace_node<ConstantNode>(6.5);
+        auto* ptr = graph.emplace_node<ConstantNode>(6.5);
 
         THEN("It acts as a single value") {
             CHECK(ptr->ndim() == 0);
@@ -115,7 +122,7 @@ TEST_CASE("ConstantNode") {
 
     GIVEN("A constant node that is a view of data held by a vector") {
         std::vector<double> values = {30, 10, 40, 20, 50};  // deliberately too large
-        auto ptr =
+        auto* ptr =
             graph.emplace_node<ConstantNode>(values.data(), std::initializer_list<ssize_t>{2, 2});
 
         THEN("It acts as a 2d array") {
