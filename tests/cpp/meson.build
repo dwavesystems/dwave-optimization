@@ -49,4 +49,4 @@ tests_all = executable(
     include_directories: include_directories('../../dwave/optimization/src/'),
 )
 
-test('tests-all', tests_all, verbose: true, args: ['--skip-benchmarks'])
+test('tests-all', tests_all, verbose: true)
