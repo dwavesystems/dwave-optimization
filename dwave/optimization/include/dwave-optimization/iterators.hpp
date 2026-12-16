@@ -67,6 +67,24 @@ requires(
     // The type of the held pointer to the underlying buffer.
     using buffer_type = From;
 
+    /// BufferIterator is not defined for 0-dimensional iteration.
+    /// This factory handles that case by promoting 0-dimensional arrays (i.e.,
+    /// scalars) to 1-dimensional length-1 arrays.
+    static BufferIterator atleast_1d(
+        DTypeLike auto* ptr,
+        std::span<const ssize_t> shape,
+        std::span<const ssize_t> strides
+    ) noexcept {
+        assert(shape.size() == strides.size());
+        if (shape.empty()) {
+            return BufferIterator(
+                ptr, std::span<const ssize_t>({1}), std::span<const ssize_t>({0})
+            );
+        }
+
+        return BufferIterator(ptr, shape, strides);
+    }
+
     /// Default constructor.
     BufferIterator() = default;
 

@@ -442,20 +442,7 @@ class Array {
 
     /// Return an iterator to the beginning of the array.
     auto begin(const State& state) const {
-        // We really just want the ndim(), but to avoid calling yet another
-        // virtual method let's just go ahead and get the strides and use that
-        // to determine the ndim
-        auto strides = this->strides();
-
-        if (strides.size() == 0) {
-            // A 0d iterator is pretty ill-defined, so we return a 1d one.
-            // The iterator doesn't manage the lifespan of the shape/strides
-            // so we need them to be static here.
-            static constexpr ssize_t shape = 1;
-            static constexpr ssize_t strides = 0;
-            return const_iterator(buff(state), 1, &shape, &strides);
-        }
-        return const_iterator(buff(state), shape(state), strides);
+        return const_iterator::atleast_1d(buff(state), shape(state), strides());
     }
 
     /// Return an iterator to the end of the array.
