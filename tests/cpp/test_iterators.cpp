@@ -538,6 +538,15 @@ TEST_CASE("BufferIterator") {
         CHECK_THAT(it.shape(), RangeEquals({3, 0, 2}));
         CHECK_THAT(it.strides(), RangeEquals({0, 0, 0}));
         CHECK_THAT(it.location(), RangeEquals({3, 0, 0}));  // it was moved to the end
+
+        // Because begin == end, the only defined relationships are comparison, distance, and +/-0
+        auto it2 = it;
+        CHECK(it == it2);
+        CHECK(it == std::default_sentinel);
+        CHECK(it - it2 == 0);
+        CHECK(it - std::default_sentinel == 0);
+        CHECK((it + 0) == it);
+        CHECK((it - 0) == it);
     }
 
     GIVEN("A buffer of int32 each separated by 3 pad bytes") {

@@ -124,14 +124,14 @@ requires(
         assert(ndim_ >= 1);
 
         if (ndim_ <= INLINE_NDIM_) [[likely]] {
-            for (ssize_t axis = 0; axis < ndim_; ++axis) {
+            for (ssize_t axis = 0, ndim = ndim_; axis < ndim; ++axis) {
                 shapeinfo_.inline_[axis] = shape[axis];
                 shapeinfo_.inline_[axis + INLINE_NDIM_] = strides[axis];
                 shapeinfo_.inline_[axis + 2 * INLINE_NDIM_] = 0;
             }
         } else {
             shapeinfo_.heap_ = new ssize_t[3 * ndim_];
-            for (ssize_t axis = 0; axis < ndim_; ++axis) {
+            for (ssize_t axis = 0, ndim = ndim_; axis < ndim; ++axis) {
                 shapeinfo_.heap_[axis] = shape[axis];
                 shapeinfo_.heap_[axis + ndim_] = strides[axis];
                 shapeinfo_.heap_[axis + 2 * ndim_] = 0;
@@ -140,7 +140,7 @@ requires(
 
         // there is an edge case where if the shape contains any zeros we want our
         // loc to point to the end because we're an empty iterator
-        for (ssize_t axis = 0; axis < ndim_; ++axis) {
+        for (ssize_t axis = 0, ndim = ndim_; axis < ndim; ++axis) {
             if (shape[axis] == 0) {
                 loc_()[0] = shape[0];
                 break;
@@ -391,7 +391,7 @@ requires(
 
         ssize_t* loc = loc_();
         const ssize_t* strides = strides_();
-        for (ssize_t axis = 0; axis < ndim_; ++axis) {
+        for (ssize_t axis = 0, ndim = ndim_; axis < ndim; ++axis) {
             // Make sure the new loc is in range, otherwise this function is undefined!
             assert([&]() {
                 if (axis == 0) return true;  // we allow out of bounds on axis 0
@@ -441,12 +441,17 @@ requires(
         qr.rem = 0;
 
         for (ssize_t axis = ndim_ - 1; axis >= 1; --axis) {
+            // An array that has a dimension of size 0 is one where begin == end.
+            // Therefore incrementing by anything except 0 (already handled) is
+            // undefined.
+            assert(0 < shape[axis]);
+
             // A bit of sanity checking on our location
             // We can go "beyond" the relevant memory on the 0th axis, but
             // otherwise the location must be nonnegative and strictly less
             // than the size in that dimension.
             assert(0 <= loc[axis]);
-            assert(axis == 0 || loc[axis] < shape[axis]);
+            assert(loc[axis] < shape[axis]);
 
             // if we're partway through the axis, we shift to
             // the beginning by adding the number of steps to the total
