@@ -33,7 +33,8 @@
 namespace dwave::optimization {
 
 template <class T>
-concept shape_like = std::ranges::sized_range<T> and std::integral<std::ranges::range_value_t<T>>;
+concept shape_like = std::ranges::sized_range<T> and std::ranges::random_access_range<T> and
+                     std::signed_integral<std::ranges::range_value_t<T>>;
 
 // developer note: In many places it ends up being much faster to use a for-loop over shape/strides
 // than to use more abstract methods such as std::equals().
@@ -394,6 +395,10 @@ requires(
     void increment_multi_(shape_like auto&& multi_increment) {
         assert(static_cast<ssize_t>(std::ranges::size(multi_increment)) == ndim_);
 
+        // multi_increment[...] is technically undefined, so we create an iterator
+        // we can access instead
+        const auto increments = std::ranges::begin(multi_increment);
+
         std::ptrdiff_t offset = 0;  // the number of bytes we need to move
 
         ssize_t* loc = loc_();
@@ -402,12 +407,12 @@ requires(
             // Make sure the new loc is in range, otherwise this function is undefined!
             assert([&]() {
                 if (axis == 0) return true;  // we allow out of bounds on axis 0
-                ssize_t new_loc = loc_()[axis] + multi_increment[axis];
+                ssize_t new_loc = loc_()[axis] + increments[axis];
                 return 0 <= new_loc and new_loc < shape_()[axis];
             }());
 
-            offset += strides[axis] * multi_increment[axis];
-            loc[axis] += multi_increment[axis];
+            offset += strides[axis] * increments[axis];
+            loc[axis] += increments[axis];
         }
 
         using ptr_type = std::conditional<std::is_const<From>::value, const char*, char*>::type;
