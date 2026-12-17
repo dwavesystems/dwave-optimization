@@ -27,7 +27,7 @@
 #include <type_traits>
 #include <utility>
 
-#include "dwave-optimization/common.hpp"  // for ssize_t
+#include "dwave-optimization/common.hpp"
 #include "dwave-optimization/typing.hpp"
 
 namespace dwave::optimization {
@@ -50,22 +50,29 @@ requires(
     DType<std::remove_const_t<To>> and            // const is OK
     OptionalDType<std::remove_const_t<From>> and  // const is OK
     // Cannot create an output iterator when From != To
-    (std::is_const<To>::value or std::same_as<To, From>)
+    (std::is_const_v<To> or std::same_as<To, From>)
 ) class BufferIterator {
  public:
-    // Iterator public types
+    /// The type of the underlying buffer being iterated over.
+    using buffer_type = From;
+
+    /// The type of values that can be obtained by dereferencing the iterator.
+    using value_type = std::remove_const_t<To>;
+
+    /// The type that can be used to identify distance between iterators.
     using difference_type = std::ptrdiff_t;
-    using pointer = To*;
-    using reference = To&;
-    using value_type = To;
+
+    /// Defines a pointer to the type iterated over.
+    /// `void` when BufferIterator is not an output iterator.
+    using pointer = std::conditional_t<std::same_as<const To, const From>, To*, void>;
+
+    /// The reference type. Is only a reference when To matches From.
+    using reference = std::conditional_t<std::same_as<const To, const From>, To&, value_type>;
 
     // We satisfy the iterator_concept but not the iterator_category for a
     // random access iterator. We're not even a forward iterator! Because we
     // don't always return a reference type when dereferenced.
     using iterator_concept = std::random_access_iterator_tag;
-
-    // The type of the held pointer to the underlying buffer.
-    using buffer_type = From;
 
     /// BufferIterator is not defined for 0-dimensional iteration.
     /// This factory handles that case by promoting 0-dimensional arrays (i.e.,
@@ -190,25 +197,25 @@ requires(
 
     /// Dereference the iterator. When `To` matches `From` this can return
     /// a reference, otherwise it returns a value.
-    reference operator*() const noexcept requires(std::same_as<const To, const From>) {
-        return *ptr_;
-    }
-    value_type operator*() const noexcept requires(not std::same_as<const To, const From>) {
-        return value_(ptr_);
+    reference operator*() const noexcept {
+        if constexpr (std::same_as<const To, const From>) {
+            return *ptr_;
+        } else {
+            return value_(ptr_);
+        }
     }
 
     /// Access the value of the iterator at the given offset
-    reference operator[](difference_type index) const noexcept
-        requires(std::same_as<const To, const From>) {
+    reference operator[](difference_type index) const noexcept {
+        // We want to avoid constructing a new iterator here, so we advance
+        // just the pointer.
         From* ptr = ptr_;
         increment_impl_<false>(index, &ptr, loc_());
-        return *ptr;
-    }
-    value_type operator[](difference_type index) const noexcept
-        requires(not std::same_as<const To, const From>) {
-        From* ptr = ptr_;
-        increment_impl_<false>(index, &ptr, loc_());
-        return value_(ptr);
+        if constexpr (std::same_as<const To, const From>) {
+            return *ptr;
+        } else {
+            return value_(ptr);
+        }
     }
 
     /// Preincrement operator.
@@ -354,17 +361,19 @@ requires(
 
         return difference;
     }
+
     /// Return the number of steps from end to `rhs`.
     friend difference_type operator-(const BufferIterator& lhs, std::default_sentinel_t) {
         return -(std::default_sentinel - lhs);
     }
 
-    /// Return the location in the shaped array that the iterator currently
-    /// points to.
+    /// Return the location in the shaped array that the iterator currently points to.
     std::span<const ssize_t> location() const { return std::span<const ssize_t>(loc_(), ndim_); }
 
+    /// The shape of the array.
     std::span<const ssize_t> shape() const { return std::span<const ssize_t>(shape_(), ndim_); }
 
+    /// The strides over the array the iterator is using.
     std::span<const ssize_t> strides() const { return std::span<const ssize_t>(strides_(), ndim_); }
 
     friend void swap(BufferIterator& lhs, BufferIterator& rhs) noexcept {
@@ -510,7 +519,7 @@ requires(
         if constexpr (DType<std::remove_const_t<From>>) {
             // In this case we know at compile-time what type we're converting from
             return *ptr;
-        } else {
+        } else if constexpr (std::same_as<const From, const void>) {
             // In this case we need to do some switch behavior at runtime
             switch (format_) {
                 case FormatCharacter::float_:
@@ -530,14 +539,17 @@ requires(
                 case FormatCharacter::longlong_:
                     return *static_cast<const signed long long*>(ptr);
             }
+            assert(false and "unexpected format character");
             std::unreachable();
+        } else {
+            static_assert(false, "unexpected buffer type");
         }
     }
 
     From* ptr_ = nullptr;
 
-    // A format character indicating what type we are. We store this regardless
-    // of whether the format is known at compile-time or not
+    // A format character indicating the type of the buffer we're iterating over.
+    // We store this regardless of whether the format is known at compile-time or not.
     FormatCharacter format_ = FormatCharacter::double_;
 
     static constexpr ssize_t INLINE_NDIM_ = 2;

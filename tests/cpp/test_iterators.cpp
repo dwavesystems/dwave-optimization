@@ -73,8 +73,6 @@ TEMPLATE_PRODUCT_TEST_CASE(
      (const long, const long),
      (const long long, const long long))
 ) {
-    using To = TestType::value_type;
-
     STATIC_REQUIRE(std::is_nothrow_constructible<TestType>::value);
     STATIC_REQUIRE(std::is_nothrow_copy_constructible<TestType>::value);
     STATIC_REQUIRE(std::is_nothrow_move_constructible<TestType>::value);
@@ -87,13 +85,16 @@ TEMPLATE_PRODUCT_TEST_CASE(
     // BufferIterator is always an input iterator
     STATIC_REQUIRE(std::input_iterator<TestType>);
 
-    // But it's only sometimes an output iterator
-    if constexpr (not std::is_const<To>::value) {
-        STATIC_REQUIRE(std::output_iterator<TestType, To>);
-    } else {
-        STATIC_REQUIRE(not std::output_iterator<TestType, To>);
-    }
+    // The iterator public types match the behavior
+    STATIC_REQUIRE(std::same_as<typename TestType::value_type, std::iter_value_t<TestType>>);
+    STATIC_REQUIRE(std::same_as<typename TestType::reference, std::iter_reference_t<TestType>>);
+    STATIC_REQUIRE(
+        std::same_as<typename TestType::difference_type, std::iter_difference_t<TestType>>
+    );
 
+    STATIC_REQUIRE(std::same_as<typename TestType::reference, decltype(*TestType{})>);
+
+    // We can work with default sentinels
     STATIC_REQUIRE(std::sized_sentinel_for<std::default_sentinel_t, TestType>);
 
     SECTION("BufferIterator<...>()") {
@@ -577,11 +578,14 @@ TEST_CASE("BufferIterator") {
     GIVEN("An unsorted buffer of doubles") {
         std::vector<double> buffer{2, 6, 7, 0, 8, 9, 5, 1, 4, 3};
 
+        STATIC_REQUIRE(std::output_iterator<BufferIterator<double, double>, double>);
+
         THEN("We can sort it as a 1d array using BufferIterator and std::sort()") {
             std::array<ssize_t, 1> shape{10};
             std::array<ssize_t, 1> strides{sizeof(double)};
 
             auto begin = BufferIterator<double, double>(buffer.data(), shape, strides);
+
             auto end = begin + 10;
 
             std::sort(begin, end);
