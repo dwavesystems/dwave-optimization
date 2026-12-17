@@ -81,7 +81,7 @@ requires(
         DTypeLike auto* ptr,
         std::span<const ssize_t> shape,
         std::span<const ssize_t> strides
-    ) noexcept {
+    ) {
         assert(shape.size() == strides.size());
         if (shape.empty()) {
             return BufferIterator(
@@ -96,7 +96,7 @@ requires(
     BufferIterator() = default;
 
     /// Copy constructor
-    BufferIterator(const BufferIterator& other) noexcept :
+    BufferIterator(const BufferIterator& other) :
         ptr_(other.ptr_), format_(other.format_), ndim_(other.ndim_), shapeinfo_(other.shapeinfo_) {
         assert(ndim_ >= 1);
 
@@ -114,12 +114,8 @@ requires(
         shapeinfo_(std::exchange(other.shapeinfo_, {.inline_ = {}})) {}
 
     /// Construct a `BufferIterator` from a pointer, shape, and strides.
-    BufferIterator(
-        DTypeLike auto* ptr,
-        ssize_t ndim,
-        const ssize_t* shape,
-        const ssize_t* strides
-    ) noexcept requires(std::convertible_to<decltype(ptr), From*>)
+    BufferIterator(DTypeLike auto* ptr, ssize_t ndim, const ssize_t* shape, const ssize_t* strides)
+        requires(std::convertible_to<decltype(ptr), From*>)
         : ptr_(ptr), format_(format_of<decltype(*ptr)>()), ndim_(ndim), shapeinfo_() {
         assert(ndim_ >= 1);
 
@@ -159,18 +155,29 @@ requires(
         assert(std::ranges::size(shape) == std::ranges::size(strides));
     }
 
-    /// Copy assigment
-    BufferIterator& operator=(const BufferIterator& other) noexcept {
+    /// Copy assignment.
+    BufferIterator& operator=(const BufferIterator& other) {
+        // Update the ndim_, handling the pointer management.
+        // Avoid allocating and reallocating if we can.
+        if (ndim_ != other.ndim_) {
+            // We do this first because the allocations might potentially throw
+            // and we want to avoid leaving ourselves in an invalid state.
+            ssize_t* heap = INLINE_NDIM_ < other.ndim_ ? new ssize_t[3 * other.ndim_] : nullptr;
+
+            // Everything after this should be noexcept.
+
+            // Now deallocate our own heap if we're holding one
+            if (INLINE_NDIM_ < ndim_) delete[] shapeinfo_.heap_;
+
+            // Assign the new heap (if needed)
+            if (heap) shapeinfo_.heap_ = heap;
+
+            // Finally, fix our dimensions
+            ndim_ = other.ndim_;
+        }
+
         ptr_ = other.ptr_;
         format_ = other.format_;
-
-        // Update the ndim_, handling the pointer management. Avoid allocating
-        // and reallocating if we can.
-        if (ndim_ != other.ndim_) {
-            if (INLINE_NDIM_ < ndim_) delete[] shapeinfo_.heap_;
-            ndim_ = other.ndim_;
-            if (INLINE_NDIM_ < ndim_) shapeinfo_.heap_ = new ssize_t[3 * ndim_];
-        }
 
         // Copy the shapeinfo block.
         if (ndim_ <= INLINE_NDIM_) {

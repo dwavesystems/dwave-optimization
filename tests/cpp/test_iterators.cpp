@@ -74,9 +74,9 @@ TEMPLATE_PRODUCT_TEST_CASE(
      (const long long, const long long))
 ) {
     STATIC_REQUIRE(std::is_nothrow_constructible<TestType>::value);
-    STATIC_REQUIRE(std::is_nothrow_copy_constructible<TestType>::value);
+    STATIC_REQUIRE(std::is_copy_constructible<TestType>::value);
     STATIC_REQUIRE(std::is_nothrow_move_constructible<TestType>::value);
-    STATIC_REQUIRE(std::is_nothrow_copy_assignable<TestType>::value);
+    STATIC_REQUIRE(std::is_copy_assignable<TestType>::value);
     STATIC_REQUIRE(std::is_nothrow_move_assignable<TestType>::value);
 
     STATIC_REQUIRE(std::random_access_iterator<TestType>);
