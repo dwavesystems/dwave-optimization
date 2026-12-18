@@ -179,12 +179,15 @@ cdef class AccumulateZip(ArraySymbol):
         with zf.open(directory + "initial.json", "r") as f:
             initial_info = json.load(f)
 
+        # Predecessors may have extra structural/listening predecessors; only need initial value
+        # and operands to construct
+        num_operands = expression._model.num_inputs()
         if initial_info["type"] == "double":
             initial = initial_info["value"]
-            operands = predecessors
+            operands = predecessors[:num_operands]
         elif initial_info["type"] == "node":
             initial = predecessors[0]
-            operands = predecessors[1:]
+            operands = predecessors[1:num_operands+1]
         else:
             raise ValueError("unexpected type for initial value")
 
@@ -451,7 +454,9 @@ cdef class NaryExpressionOp(ArraySymbol):
             expression._model = Model.from_file(f)
             expression._model.lock()
 
-        return NaryExpressionOp(expression, predecessors)
+        # only pass the first `num_inputs` predecessors
+        # (any others are "listening" predecessors and get reconnected by the graph itself.)
+        return NaryExpressionOp(expression, predecessors[:expression._model.num_inputs()])
 
     def _into_zipfile(self, zf, directory):
         """Store a NaryExpressionOp symbol as a compressed file.

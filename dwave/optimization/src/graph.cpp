@@ -341,12 +341,6 @@ ssize_t Graph::remove_redundant_nodes(bool ignore_listeners, double time_limit_s
                 [[maybe_unused]] ssize_t num_removed = pred_ptr->remove_successor_(uptr.get());
                 assert(num_removed > 0);
             }
-            // Remove the node from its predecessor's listening successor vectors.
-            for (auto* pred_ptr : uptr->predecessors_listened_) {
-                [[maybe_unused]] ssize_t num_removed =
-                    pred_ptr->remove_successor_listening_(uptr.get());
-                assert(num_removed > 0);
-            }
 
             // And then reset the pointer, thereby dellocating the node
             uptr.reset();
@@ -517,11 +511,6 @@ ssize_t Graph::remove_unused_nodes(std::span<Node*> keep, bool ignore_listeners)
         // Remove the node from its predecessor's successor vectors.
         // This leaves the node in an invalid state, until we delete it later.
         for (auto* pred_ptr : uptr->predecessors_) pred_ptr->remove_successor_(uptr.get());
-
-        // Remove the node from its predecessor's listening successor vectors.
-        for (auto* pred_ptr : uptr->predecessors_listened_) {
-            pred_ptr->remove_successor_listening_(uptr.get());
-        }
 
         uptr->topological_index_ = DROP;
     }
@@ -757,12 +746,6 @@ ssize_t Node::remove_successor_(const Node* ptr) {
     return before - successors_.size();
 }
 
-ssize_t Node::remove_successor_listening_(const Node* ptr) {
-    ssize_t before = successors_listening_.size();
-    std::erase_if(successors_listening_, [&ptr](const SuccessorView& sv) { return sv.ptr == ptr; });
-    return before - successors_listening_.size();
-}
-
 std::string Node::repr() const {
     std::ostringstream oss;  // we use this for os-specific pointer formatting
 
@@ -786,25 +769,12 @@ void Node::take_successors(Node& from) {
         this->successors_.emplace_back(sv);
     }
     from.successors_.clear();
-
-    // Also take listening successors
-    for (const auto& sv : from.successors_listening_) {
-        sv.ptr->replace_predecessor_listened_(sv.index, this);
-        this->successors_listening_.emplace_back(sv);
-    }
-    from.successors_listening_.clear();
 }
 
 void Node::replace_predecessor_(ssize_t previous_index, Node* node_ptr) {
     assert(0 <= previous_index);
     assert(static_cast<size_t>(previous_index) < predecessors_.size());
     predecessors_[previous_index] = node_ptr;
-}
-
-void Node::replace_predecessor_listened_(ssize_t previous_index, Node* node_ptr) {
-    assert(0 <= previous_index);
-    assert(static_cast<size_t>(previous_index) < predecessors_listened_.size());
-    predecessors_listened_[previous_index] = node_ptr;
 }
 
 std::ostream& operator<<(std::ostream& os, const Node& node) { return os << node.repr(); }

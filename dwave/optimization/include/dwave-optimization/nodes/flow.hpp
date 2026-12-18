@@ -122,7 +122,7 @@ class WhereNode : public ArrayOutputMixin<EqualityMixin<ArrayNode>> {
  protected:
     void replace_predecessor_(ssize_t index, Node* node_ptr) override;
 
-    void replace_predecessor_listened_(ssize_t index, Node* node_ptr) override;
+    void replace_size_predecessor_(Node* node_ptr);
 
  private:
     // these are redundant, but convenient
@@ -133,6 +133,7 @@ class WhereNode : public ArrayOutputMixin<EqualityMixin<ArrayNode>> {
     const ValuesInfo values_info_;
     // Cached fully substituted SizeInfo
     SizeInfo sizeinfo_;
+    bool has_sizeinfo_predecessor_;
 };
 
 }  // namespace dwave::optimization

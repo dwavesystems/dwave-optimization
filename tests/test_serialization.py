@@ -29,6 +29,8 @@ import numpy as np
 
 import dwave.optimization
 from dwave.optimization import Model
+from dwave.optimization.mathematical import where
+from dwave.optimization.symbols import NaryExpressionOp
 
 
 def requires_version(version: tuple[int, int]):
@@ -215,6 +217,31 @@ class TestSerialization(unittest.TestCase):
 
         model.lock()
 
+        return model
+
+    def make_dynamic_size(self) -> Model:
+        # We are trying to make a model where some node caches its sizeinfo, and moreso, gets an
+        # extra predecessor that the sizeinfo points to
+        model = Model()
+        x = model.list(5, 0, 5)
+        smallnums = model.constant([1, 2, 3, 4, 5])
+        bignums = model.constant([10, 20, 30, 40, 50])
+        # permuted_small and permuted_big have sizeinfo pointing to x
+        permuted_small = smallnums[x]
+        permuted_big = bignums[x]
+        # `even` has sizeinfo pointing to `x`, which is not a direct predecessor (so its added)
+        even = x % 2 == 0
+        # `small_and_big` has sizeinfo pointing to `x`, which is not a direct predecessor (so its added)
+        small_and_big = where(even, permuted_small, permuted_big)
+
+        @dwave.optimization.expression
+        def expr(x, y, z):
+            return x + y + z
+
+        # `nary` has sizeinfo pointing to `x`, which is not a direct predecessor (so its added)
+        nary = NaryExpressionOp(expr, (small_and_big, permuted_small, permuted_big))
+        model.minimize(nary.sum())
+        model.lock()
         return model
 
 

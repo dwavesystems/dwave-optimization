@@ -305,10 +305,9 @@ ARangeNode::ARangeNode(ssize_t start, ArrayNode* stop, ssize_t step) :
     add_predecessor_(stop);
     if (one_predecessor_is_stop_is_sizenode_) {
         // "Exactly one predecessor, it defines `stop`, and it is a SizeNode."
-        // Add the predecessor of the SizeNode as a listened predecessor so we are aware of sizeinfo
-        // changes.
+        // Add the predecessor of the SizeNode as a predecessor so we are aware of sizeinfo changes.
         assert(dynamic_cast<Array*>(stop->predecessors()[0]) == sizeinfo_.array_ptr);
-        add_predecessor_listened_(stop->predecessors()[0]);
+        add_predecessor_(stop->predecessors()[0]);
     }
 }
 ARangeNode::ARangeNode(ssize_t start, ArrayNode* stop, ArrayNode* step) :
@@ -492,9 +491,10 @@ void ARangeNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
             // Update sizeinfo_ with new stop_
             sizeinfo_ = calculate_arange_sizeinfo(this, start_, stop_, step_);
             if (one_predecessor_is_stop_is_sizenode_) {
-                // If stop_ is a SizeNode, we need to update our listened predecessor too because
+                // If stop_ is a SizeNode, we need to update our predecessor too because
                 // the Sizenode's predecessor could have changed
-                replace_predecessor_listened_(0, node_ptr->predecessors()[0]);
+                Node::replace_predecessor_(1, node_ptr->predecessors()[0]);
+                replace_size_predecessor_(node_ptr->predecessors()[0]);
             }
             return;
         }
@@ -504,18 +504,20 @@ void ARangeNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
         index -= 1;
     }
 
-    // If we're here then step must be an array and index must be 0 (whether
-    // because that's what was passed or because we've changed it).
+    if (std::holds_alternative<const Array*>(step_)) {
+        // index must be 0 (whether because that's what was passed or because we've changed it).
+        assert(index == 0);
+        step_ = array_ptr;
+        return;
+    }
+
+    assert(one_predecessor_is_stop_is_sizenode_);
     assert(index == 0);
-    assert(std::holds_alternative<const Array*>(step_));
-    step_ = array_ptr;
+    replace_size_predecessor_(node_ptr);
 }
 
-void ARangeNode::replace_predecessor_listened_(ssize_t previous_index, Node* node_ptr) {
-    Node::replace_predecessor_listened_(previous_index, node_ptr);
-
-    // We should only have one of these, and only in the "one_predecessor_is_stop_is_sizenode_" case
-    assert(previous_index == 0);
+void ARangeNode::replace_size_predecessor_(Node* node_ptr) {
+    // We should be in the "one_predecessor_is_stop_is_sizenode_" case
     assert(one_predecessor_is_stop_is_sizenode_);
     assert(sizeinfo_.array_ptr != nullptr);
 

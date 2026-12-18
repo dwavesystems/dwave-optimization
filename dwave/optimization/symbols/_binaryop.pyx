@@ -120,3 +120,11 @@ class _BinaryOpSymbol(ArraySymbol):
             raise RuntimeError(f"unexpected _BinaryOpNodeType: {<object>node_type!r}")
 
         (<ArraySymbol>self).initialize_arraynode(model, ptr)
+
+    @classmethod
+    def _from_zipfile(cls, zf, directory, Model model, predecessors):
+        if len(predecessors) < 2:
+            raise ValueError(f"{cls.__name__} requires at least two predecessors")
+        # Only the first two predecessors are the operands; any others are
+        # "listening" predecessors and get reconnected by the graph itself.
+        return cls(predecessors[0], predecessors[1])

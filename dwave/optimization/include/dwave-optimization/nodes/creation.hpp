@@ -132,7 +132,7 @@ class ARangeNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, ARangeNode>>
  protected:
     void replace_predecessor_(ssize_t index, Node* node_ptr) override;
 
-    void replace_predecessor_listened_(ssize_t index, Node* node_ptr) override;
+    void replace_size_predecessor_(Node* node_ptr);
 
  private:
     array_or_int start_;

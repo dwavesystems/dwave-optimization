@@ -44,7 +44,8 @@ class BinaryOpNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, BinaryOpNo
         operands_({lhs_ptr, rhs_ptr}),
         domain_(calculate_domain_(this->op, operands_[0], operands_[1])),
         integral_(calculate_integral_(this->op, operands_[0], operands_[1])),
-        sizeinfo_(calculate_sizeinfo_(shape(), operands_[0], operands_[1])) {
+        sizeinfo_(calculate_sizeinfo_(shape(), operands_[0], operands_[1])),
+        has_sizeinfo_predecessor_(false) {
         if constexpr (std::same_as<BinaryOp, op::binary_expression_op>) {
             // Check that the integrality of the predecessor and the expression match
             if ((this->op.domain_integrality()[0] and not lhs_ptr->integral()) or
@@ -57,14 +58,16 @@ class BinaryOpNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, BinaryOpNo
 
         this->add_predecessor_(lhs_ptr);
         this->add_predecessor_(rhs_ptr);
-        if (sizeinfo_.array_ptr) {
-            // If our (fully-substituted) SizeInfo points to some Array, add it as a "listened"
-            // predecessor. SizeInfo::array_ptr points (as it should) to a const Array. We could
-            // chase down the predecessors to get a pointer to non-const, but const_cast seems safe
-            // enough
+        if (sizeinfo_.array_ptr and sizeinfo_.array_ptr != lhs_ptr and
+            sizeinfo_.array_ptr != rhs_ptr) {
+            // If our (fully-substituted) SizeInfo points to some Array that is not already a
+            // predecessor, add it as a predecessor.
+            has_sizeinfo_predecessor_ = true;
+            // SizeInfo::array_ptr points (as it should) to a const Array. We could chase down the
+            // predecessors to get a pointer to non-const, but const_cast seems safe enough
             auto* node_ptr = const_cast<Node*>(dynamic_cast<const Node*>(sizeinfo_.array_ptr));
             assert(node_ptr);
-            this->add_predecessor_listened_(node_ptr);
+            this->add_predecessor_(node_ptr);
         }
     }
 
@@ -108,7 +111,10 @@ class BinaryOpNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, BinaryOpNo
 
     /// The predecessors of the operation, as Array*.
     std::span<Array* const> operands() {
-        assert(this->predecessors().size() == operands_.size());
+        assert(
+            this->predecessors().size() == operands_.size() or
+            this->predecessors().size() == operands_.size() + 1
+        );
         return operands_;
     }
     std::span<const Array* const> operands() const {
@@ -264,7 +270,7 @@ class BinaryOpNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, BinaryOpNo
 
     void replace_predecessor_(ssize_t previous_index, Node* node_ptr) override;
 
-    void replace_predecessor_listened_(ssize_t previous_index, Node* node_ptr) override;
+    void replace_size_predecessor_(Node* node_ptr);
 
     // There are redundant, because we could dynamic_cast each time from
     // predecessors(), but this is more performant
@@ -275,6 +281,7 @@ class BinaryOpNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, BinaryOpNo
 
     // Cached fully-substituted SizeInfo
     SizeInfo sizeinfo_;
+    bool has_sizeinfo_predecessor_;
 };
 
 // We follow NumPy naming convention rather than C++ to distinguish between

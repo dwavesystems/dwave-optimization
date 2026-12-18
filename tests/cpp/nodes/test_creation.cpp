@@ -448,7 +448,9 @@ TEST_CASE("ARangeNode") {
             CHECK(arange_ptr->min() == 0);
             CHECK(arange_ptr->max() == 4);
             CHECK(arange_ptr->sizeinfo() == SizeInfo(set_ptr, 0, 5));
-            CHECK_THAT(arange_ptr->predecessors(), RangeEquals(std::vector<Node*>{size_ptr}));
+            CHECK_THAT(
+                arange_ptr->predecessors(), RangeEquals(std::vector<Node*>{size_ptr, set_ptr})
+            );
         }
 
         THEN("We initialize set = {0, 1, 2}") {
@@ -646,7 +648,9 @@ TEST_CASE("ARangeNode") {
 
             set1_ptr->take_successors(*set0_ptr);
 
-            CHECK_THAT(arange_ptr->predecessors(), RangeEquals(std::vector<Node*>{size_ptr}));
+            CHECK_THAT(
+                arange_ptr->predecessors(), RangeEquals(std::vector<Node*>{size_ptr, set1_ptr})
+            );
 
             THEN("SizeInfo is still valid") {
                 // The size of arange_ptr is the size of the new set
@@ -664,7 +668,9 @@ TEST_CASE("ARangeNode") {
 
             size1_ptr->take_successors(*size0_ptr);
 
-            CHECK_THAT(arange_ptr->predecessors(), RangeEquals(std::vector<Node*>{size1_ptr}));
+            CHECK_THAT(
+                arange_ptr->predecessors(), RangeEquals(std::vector<Node*>{size1_ptr, set1_ptr})
+            );
 
             THEN("SizeInfo is still valid") {
                 // The size of arange_ptr is the size of the set that the new stop depends on

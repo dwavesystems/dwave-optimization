@@ -696,7 +696,10 @@ TEST_CASE("WhereNode") {
         x1_ptr->take_successors(*x0_ptr);
         y1_ptr->take_successors(*y0_ptr);
 
-        CHECK_THAT(where_ptr->predecessors(), RangeEquals({c1_ptr, x1_ptr, y1_ptr}));
+        CHECK_THAT(
+            where_ptr->predecessors(),
+            RangeEquals(std::vector<Node*>{c1_ptr, x1_ptr, y1_ptr, dyn1_ptr})
+        );
 
         THEN("SizeInfo is still valid") {
             // The size of where_ptr is the size of the (fully substituted) condition

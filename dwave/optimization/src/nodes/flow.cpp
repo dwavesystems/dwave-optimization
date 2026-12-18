@@ -289,7 +289,8 @@ WhereNode::WhereNode(ArrayNode* condition_ptr, ArrayNode* x_ptr, ArrayNode* y_pt
     x_ptr_(x_ptr),
     y_ptr_(y_ptr),
     values_info_({x_ptr, y_ptr}),
-    sizeinfo_(wherenode_calculate_sizeinfo(this, condition_ptr_)) {
+    sizeinfo_(wherenode_calculate_sizeinfo(this, condition_ptr_)),
+    has_sizeinfo_predecessor_(false) {
     // x and y where checked for nullptr by same_shape() above
     if (!condition_ptr_) throw std::invalid_argument("node pointer cannot be nullptr");
 
@@ -309,13 +310,16 @@ WhereNode::WhereNode(ArrayNode* condition_ptr, ArrayNode* x_ptr, ArrayNode* y_pt
     add_predecessor_(x_ptr);
     add_predecessor_(y_ptr);
 
-    if (sizeinfo_.array_ptr and sizeinfo_.array_ptr != this) {
-        // If our (fully-substituted) SizeInfo points to some (other) Array, add it as a "listened"
+    if (sizeinfo_.array_ptr and sizeinfo_.array_ptr != this and
+        sizeinfo_.array_ptr != condition_ptr and sizeinfo_.array_ptr != x_ptr and
+        sizeinfo_.array_ptr != y_ptr) {
+        has_sizeinfo_predecessor_ = true;
+        // If our (fully-substituted) SizeInfo points to some (other) Array, add it as a
         // predecessor. SizeInfo::array_ptr points (as it should) to a const Array. We could chase
         // down the predecessors to get a pointer to non-const, but const_cast seems safe enough
         auto* node_ptr = const_cast<Node*>(dynamic_cast<const Node*>(sizeinfo_.array_ptr));
         assert(node_ptr);
-        add_predecessor_listened_(node_ptr);
+        add_predecessor_(node_ptr);
     }
 }
 
@@ -426,27 +430,27 @@ void WhereNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
         assert(condition_ptr_ != nullptr);
         // Update SizeInfo in case the new condition_ptr's predecessors have changed
         sizeinfo_ = wherenode_calculate_sizeinfo(this, condition_ptr_);
-        if (sizeinfo_.array_ptr and sizeinfo_.array_ptr != this) {
+        if (has_sizeinfo_predecessor_) {
             auto* node_ptr = const_cast<Node*>(dynamic_cast<const Node*>(sizeinfo_.array_ptr));
             assert(node_ptr);
-            replace_predecessor_listened_(0, node_ptr);
+            Node::replace_predecessor_(3, node_ptr);
+            replace_size_predecessor_(node_ptr);
         }
     } else if (index == 1) {
         x_ptr_ = dynamic_cast<ArrayNode*>(node_ptr);
         assert(x_ptr_ != nullptr);
-    } else {
-        assert(index == 2);
+    } else if (index == 2) {
         y_ptr_ = dynamic_cast<ArrayNode*>(node_ptr);
         assert(y_ptr_ != nullptr);
+    } else {
+        assert(index == 3);
+        assert(has_sizeinfo_predecessor_);
+        replace_size_predecessor_(node_ptr);
     }
 }
 
-void WhereNode::replace_predecessor_listened_(ssize_t previous_index, Node* node_ptr) {
-    Node::replace_predecessor_listened_(previous_index, node_ptr);
-
-    // We should only have one of these, and only in the case that we are dynamic and have a
-    // SizeInfo pointing to something
-    assert(previous_index == 0);
+void WhereNode::replace_size_predecessor_(Node* node_ptr) {
+    // We should be dynamic and have a SizeInfo pointing to something
     assert(this->dynamic());
     assert(sizeinfo_.array_ptr != nullptr);
 
