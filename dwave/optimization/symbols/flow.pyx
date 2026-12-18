@@ -70,4 +70,12 @@ cdef class Where(ArraySymbol):
             condition.array_ptr, x.array_ptr, y.array_ptr)
         self.initialize_arraynode(model, ptr)
 
+    @classmethod
+    def _from_zipfile(cls, zf, directory, Model model, predecessors):
+        if len(predecessors) < 3:
+            raise ValueError(f"{cls.__name__} requires at least two predecessors")
+        # Only the first three predecessors are "operands"; any others are
+        # "listening" predecessors and get reconnected by the graph itself.
+        return cls(predecessors[0], predecessors[1], predecessors[2])
+
 _register(Where, typeid(WhereNode))

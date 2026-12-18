@@ -132,13 +132,16 @@ class ARangeNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, ARangeNode>>
  protected:
     void replace_predecessor_(ssize_t index, Node* node_ptr) override;
 
+    void replace_size_predecessor_(Node* node_ptr);
+
  private:
     array_or_int start_;
     array_or_int stop_;
     array_or_int step_;
 
     const std::pair<double, double> values_minmax_;
-    const SizeInfo sizeinfo_;
+    SizeInfo sizeinfo_;
+    const bool one_predecessor_is_stop_is_sizenode_;
 };
 
 }  // namespace dwave::optimization

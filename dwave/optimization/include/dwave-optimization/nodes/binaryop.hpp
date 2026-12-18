@@ -44,7 +44,8 @@ class BinaryOpNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, BinaryOpNo
         operands_({lhs_ptr, rhs_ptr}),
         domain_(calculate_domain_(this->op, operands_[0], operands_[1])),
         integral_(calculate_integral_(this->op, operands_[0], operands_[1])),
-        sizeinfo_(calculate_sizeinfo_(shape(), operands_[0], operands_[1])) {
+        sizeinfo_(calculate_sizeinfo_(shape(), operands_[0], operands_[1])),
+        has_sizeinfo_predecessor_(false) {
         if constexpr (std::same_as<BinaryOp, op::binary_expression_op>) {
             // Check that the integrality of the predecessor and the expression match
             if ((this->op.domain_integrality()[0] and not lhs_ptr->integral()) or
@@ -57,6 +58,17 @@ class BinaryOpNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, BinaryOpNo
 
         this->add_predecessor_(lhs_ptr);
         this->add_predecessor_(rhs_ptr);
+        if (sizeinfo_.array_ptr and sizeinfo_.array_ptr != lhs_ptr and
+            sizeinfo_.array_ptr != rhs_ptr) {
+            // If our (fully-substituted) SizeInfo points to some Array that is not already a
+            // predecessor, add it as a predecessor.
+            has_sizeinfo_predecessor_ = true;
+            // SizeInfo::array_ptr points (as it should) to a const Array. We could chase down the
+            // predecessors to get a pointer to non-const, but const_cast seems safe enough
+            auto* node_ptr = const_cast<Node*>(dynamic_cast<const Node*>(sizeinfo_.array_ptr));
+            assert(node_ptr);
+            this->add_predecessor_(node_ptr);
+        }
     }
 
     BinaryOpNode(ArrayNode* lhs_ptr, ArrayNode* rhs_ptr)
@@ -99,7 +111,10 @@ class BinaryOpNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, BinaryOpNo
 
     /// The predecessors of the operation, as Array*.
     std::span<Array* const> operands() {
-        assert(this->predecessors().size() == operands_.size());
+        assert(
+            this->predecessors().size() == operands_.size() or
+            this->predecessors().size() == operands_.size() + 1
+        );
         return operands_;
     }
     std::span<const Array* const> operands() const {
@@ -204,6 +219,13 @@ class BinaryOpNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, BinaryOpNo
         const Array* lhs_ptr,
         const Array* rhs_ptr
     ) {
+        // Full SizeInfo substitution can be expensive. Lets not do it more than we have to.
+        // However, if lhs or rhs is not dynamic, substitution is cheap (at most depth 1) -
+        // Thus, in all paths through this function we either need the fully substituted SizeInfo
+        // anyway or its cheap to calculate.
+        SizeInfo lhs_sizeinfo = lhs_ptr->sizeinfo().substitute_fully();
+        SizeInfo rhs_sizeinfo = rhs_ptr->sizeinfo().substitute_fully();
+
         // Do some checks to ensure these array nodes can be used together with this op
         // We support limited broadcasting - one side must be a scalar.
         // If one size is a scalar, we also support dynamic arrays.
@@ -214,7 +236,7 @@ class BinaryOpNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, BinaryOpNo
             // of this node, we do not need to check `lhs_ptr->shape()` against
             // `rhs_ptr->shape()` since `broadcast_shapes()` has certified that we
             // can broadcast safely.
-        } else if (lhs_ptr->sizeinfo().substitute(100) != rhs_ptr->sizeinfo().substitute(100)) {
+        } else if (lhs_sizeinfo != rhs_sizeinfo) {
             throw std::invalid_argument("arrays must have the same size or one must be a scalar");
         } else if (
             lhs_ptr->shape().size() != rhs_ptr->shape().size() or
@@ -231,14 +253,14 @@ class BinaryOpNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, BinaryOpNo
         }
 
         if (lhs_ptr->dynamic() and rhs_ptr->dynamic()) {
-            assert(lhs_ptr->sizeinfo() == rhs_ptr->sizeinfo());
-            return lhs_ptr->sizeinfo();
+            assert(lhs_sizeinfo == rhs_sizeinfo);
+            return lhs_sizeinfo;
         } else if (lhs_ptr->dynamic()) {
             assert(rhs_ptr->size() == 1);
-            return lhs_ptr->sizeinfo();
+            return lhs_sizeinfo;
         } else if (rhs_ptr->dynamic()) {
             assert(lhs_ptr->size() == 1);
-            return rhs_ptr->sizeinfo();
+            return rhs_sizeinfo;
         }
 
         // not possible for us to be dynamic and none of our predecessors to be
@@ -248,6 +270,8 @@ class BinaryOpNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, BinaryOpNo
 
     void replace_predecessor_(ssize_t previous_index, Node* node_ptr) override;
 
+    void replace_size_predecessor_(Node* node_ptr);
+
     // There are redundant, because we could dynamic_cast each time from
     // predecessors(), but this is more performant
     std::array<Array*, 2> operands_;
@@ -255,7 +279,9 @@ class BinaryOpNode : public ArrayOutputMixin<EqualityMixin<ArrayNode, BinaryOpNo
     const interval<double> domain_;  // the range of possible output values
     const bool integral_;            // whether the node will always output integral values
 
-    const SizeInfo sizeinfo_;
+    // Cached fully-substituted SizeInfo
+    SizeInfo sizeinfo_;
+    bool has_sizeinfo_predecessor_;
 };
 
 // We follow NumPy naming convention rather than C++ to distinguish between

@@ -482,6 +482,35 @@ TEMPLATE_TEST_CASE(
         CHECK_THAT(a_ptr->predecessors(), RangeEquals({x_ptr, z_ptr}));
         CHECK_THAT(a_ptr->operands(), RangeEquals({x_ptr, z_ptr}));
     }
+
+    SECTION("Predecessor replacement with dynamic size") {
+        auto* x0_ptr = graph.emplace_node<ListNode>(4, 0, 4);
+        auto* x1_ptr = graph.emplace_node<ListNode>(4, 0, 4);
+        auto* c_ptr = graph.emplace_node<ConstantNode>(2);
+
+        auto* a_ptr = graph.emplace_node<BinaryOpNode<TestType>>(x0_ptr, c_ptr);
+
+        x1_ptr->take_successors(*x0_ptr);
+
+        CHECK_THAT(a_ptr->predecessors(), RangeEquals(std::vector<Node*>{x1_ptr, c_ptr}));
+
+        THEN("SizeInfo is still valid") {
+            // The rhs is a scalar, so the size of a_ptr is the size of the lhs
+            CHECK(a_ptr->sizeinfo() == x1_ptr->sizeinfo());
+        }
+    }
+
+    SECTION("Deep SizeInfo") {
+        // Two independent chains of ops that ultimately derive from the same dynamic array
+        int depth = 200;
+        auto* set_ptr = graph.emplace_node<SetNode>(5);
+        ArrayNode* last0 = static_cast<ArrayNode*>(set_ptr);
+        ArrayNode* last1 = static_cast<ArrayNode*>(set_ptr);
+        for (int i = 0; i < depth; ++i) {
+            last0 = graph.emplace_node<BinaryOpNode<TestType>>(last0, last1);
+            last1 = graph.emplace_node<BinaryOpNode<TestType>>(last1, last0);
+        }
+    }
 }
 
 TEST_CASE("BinaryOpNode - LessEqualNode") {
@@ -579,8 +608,8 @@ TEST_CASE("BinaryOpNode - LessEqualNode") {
             CHECK_THAT(ge_ptr->shape(), RangeEquals({-1}));
 
             // derives its size from the dynamic node
-            CHECK(le_ptr->sizeinfo() == SizeInfo(y_ptr, 2, 4));
-            CHECK(ge_ptr->sizeinfo() == SizeInfo(y_ptr, 2, 4));
+            CHECK(le_ptr->sizeinfo() == y_ptr->sizeinfo());
+            CHECK(ge_ptr->sizeinfo() == y_ptr->sizeinfo());
         }
 
         // let's also toss an ArrayValidationNode on there to do most of the

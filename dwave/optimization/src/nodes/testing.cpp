@@ -75,7 +75,7 @@ ArrayValidationNode::ArrayValidationNode(ArrayNode* node_ptr) : array_ptr(node_p
     assert(node_ptr->repr().size());
     assert(node_ptr->str().size());
 
-    assert(node_ptr->sizeinfo() == node_ptr->sizeinfo().substitute(100));
+    assert(node_ptr->sizeinfo().substitute_fully() == node_ptr->sizeinfo().substitute(100));
 
     add_predecessor_(node_ptr);
 }
@@ -467,5 +467,23 @@ void DynamicArrayTestingNode::shrink(State& state) const {
     const ssize_t row_size = strides()[0] / itemsize();
     data_ptr_<DynamicArrayTestingNodeData>(state)->shrink(row_size);
 }
+
+TestingArray::TestingArray(Array* array_ptr) :
+    ArrayOutputMixin<Array>(array_ptr->shape()),
+    array_ptr_(array_ptr),
+    minmax_({array_ptr_->min(), array_ptr_->max()}),
+    diff_(0, 0, 0) {}
+
+double const* TestingArray::buff(const State& state) const { return buff_.data(); }
+
+std::span<const Update> TestingArray::diff(const State& state) const {
+    return std::span(&diff_, 1);
+}
+
+double TestingArray::min() const { return minmax_.first; }
+
+double TestingArray::max() const { return minmax_.second; }
+
+SizeInfo TestingArray::sizeinfo() const { return SizeInfo(array_ptr_); }
 
 }  // namespace dwave::optimization

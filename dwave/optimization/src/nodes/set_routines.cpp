@@ -497,6 +497,6 @@ ssize_t IsInNode::size_diff(const State& state) const {
     return data_ptr_<IsInNodeData>(state)->size_diff();
 }
 
-SizeInfo IsInNode::sizeinfo() const { return element_ptr_->sizeinfo(); }
+SizeInfo IsInNode::sizeinfo() const { return SizeInfo(element_ptr_).substitute(1, true); }
 
 }  // namespace dwave::optimization

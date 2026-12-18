@@ -83,7 +83,7 @@ class MatrixMultiplyNode : public ArrayOutputMixin<EqualityMixin<ArrayNode>> {
 
     std::array<const ArrayNode*, 2> operands_;
 
-    const SizeInfo sizeinfo_;
+    SizeInfo sizeinfo_;
     const ValuesInfo values_info_;
 };
 

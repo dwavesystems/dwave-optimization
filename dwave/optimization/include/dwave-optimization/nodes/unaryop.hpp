@@ -40,8 +40,7 @@ class UnaryOpNode : public ArrayOutputMixin<ArrayNode> {
         op(std::move(op)),
         array_ptr_(node_ptr),
         domain_(calculate_domain_(this->op, node_ptr)),
-        integral_(calculate_integral_(this->op, node_ptr)),
-        sizeinfo_(array_ptr_->sizeinfo()) {
+        integral_(calculate_integral_(this->op, node_ptr)) {
         if constexpr (std::same_as<UnaryOp, op::unary_expression_op>) {
             // Check that the integrality of the predecessor and the expression match
             if (this->op.domain_integrality()[0] and not array_ptr_->integral()) {
@@ -203,7 +202,7 @@ class UnaryOpNode : public ArrayOutputMixin<ArrayNode> {
     }
 
     /// @copydoc Array::sizeinfo()
-    SizeInfo sizeinfo() const override { return this->sizeinfo_; }
+    SizeInfo sizeinfo() const override { return SizeInfo(array_ptr_).substitute(1, true); }
 
     [[no_unique_address]] UnaryOp op;
 
@@ -299,8 +298,6 @@ class UnaryOpNode : public ArrayOutputMixin<ArrayNode> {
 
     interval<double> domain_;  // the range of possible output values
     bool integral_;            // whether the node will always output integral values
-
-    const SizeInfo sizeinfo_;
 };
 
 using AbsoluteNode = UnaryOpNode<op::absolute>;

@@ -598,6 +598,31 @@ TEST_CASE("MatrixMultiplyNode") {
         CHECK_THAT(matmul_ptr->predecessors(), RangeEquals({x1_ptr, y1_ptr}));
         CHECK_THAT(matmul_ptr->operands(), RangeEquals({x1_ptr, y1_ptr}));
     }
+
+    SECTION("Predecessor replacement with dynamic size") {
+        auto* x0_ptr = graph.emplace_node<DynamicArrayTestingNode>(
+            std::initializer_list<ssize_t>{-1, 3}, -3.0, 10.0, false
+        );
+        auto* x1_ptr = graph.emplace_node<DynamicArrayTestingNode>(
+            std::initializer_list<ssize_t>{-1, 3}, -3.0, 10.0, false
+        );
+
+        auto* y_ptr = graph.emplace_node<ConstantNode>(
+            std::vector{7, 8, 9, 10, 11, 12}, std::vector<ssize_t>{3, 2}
+        );
+
+        auto* matmul_ptr = graph.emplace_node<MatrixMultiplyNode>(x0_ptr, y_ptr);
+
+        x1_ptr->take_successors(*x0_ptr);
+
+        CHECK_THAT(matmul_ptr->predecessors(), RangeEquals(std::vector<Node*>{x1_ptr, y_ptr}));
+
+        THEN("SizeInfo is still valid") {
+            // The output has shape (-1, 2), so its size is the size of x divided by the length
+            // of x's last axis, multiplied by the length of y's last axis
+            CHECK(matmul_ptr->sizeinfo() == x1_ptr->sizeinfo() / 3 * 2);
+        }
+    }
 }
 
 }  // namespace dwave::optimization

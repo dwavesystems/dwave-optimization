@@ -944,8 +944,7 @@ ValuesInfo resize_compute_values_info(const Array* array_ptr, ssize_t size, doub
 ReshapeNode::ReshapeNode(ArrayNode* node_ptr, std::vector<ssize_t>&& shape) :
     ArrayOutputMixin(infer_reshape(node_ptr, std::move(shape))),
     array_ptr_(node_ptr),
-    values_info_(array_ptr_),
-    sizeinfo_(array_ptr_->sizeinfo()) {
+    values_info_(array_ptr_) {
     // Don't (yet) support non-contiguous predecessors.
     // In some cases with non-contiguous predecessors we need to make a copy.
     // See https://github.com/dwavesystems/dwave-optimization/issues/16
@@ -1063,7 +1062,7 @@ ssize_t ReshapeNode::size(const State& state) const {
     return data_ptr_<DynamicReshapeNodeData>(state)->size();
 }
 
-SizeInfo ReshapeNode::sizeinfo() const { return this->sizeinfo_; }
+SizeInfo ReshapeNode::sizeinfo() const { return SizeInfo(array_ptr_).substitute(1, true); }
 
 ssize_t ReshapeNode::size_diff(const State& state) const {
     if (!this->dynamic()) return 0;  // stateless
@@ -1183,8 +1182,7 @@ RollNode::RollNode(ArrayNode* array_ptr, std::vector<ssize_t> shift, std::vector
     array_ptr_(array_ptr),
     shift_(std::move(shift)),
     axis_(std::move(axis)),
-    values_info_(array_ptr),
-    sizeinfo_(array_ptr_->sizeinfo()) {
+    values_info_(array_ptr) {
     // we moved the argument shift so let's get it back as a reference
     std::vector<ssize_t>& shift_ref = std::get<std::vector<ssize_t>>(shift_);
 
@@ -1218,8 +1216,7 @@ RollNode::RollNode(ArrayNode* array_ptr, ArrayNode* shift_ptr, std::vector<ssize
     array_ptr_(array_ptr),
     shift_(shift_ptr),
     axis_(std::move(axis)),
-    values_info_(array_ptr),
-    sizeinfo_(array_ptr_->sizeinfo()) {
+    values_info_(array_ptr) {
     if (shift_ptr->dynamic()) throw std::invalid_argument("shift may not be dynamic");
     if (shift_ptr->ndim() >= 2) throw std::invalid_argument("shift must be 0 or 1 dimensional");
 
@@ -1519,7 +1516,7 @@ ssize_t RollNode::size(const State& state) const {
     return array_ptr_->size(state);  // same size as predecessor always
 }
 
-SizeInfo RollNode::sizeinfo() const { return sizeinfo_; }
+SizeInfo RollNode::sizeinfo() const { return SizeInfo(array_ptr_).substitute(1, true); }
 
 ssize_t RollNode::size_diff(const State& state) const {
     return data_ptr_<ArrayNodeStateData>(state)->size_diff();
@@ -1605,8 +1602,7 @@ TransposeNode::TransposeNode(ArrayNode* array_ptr) :
     strides_(reverse_span_helper(array_ptr->strides(), ndim_)),
     array_indices_per_stride_(array_indices_per_stride_helper(array_ptr->shape(), ndim_)),
     contiguous_(is_contiguous(ndim_, shape_.get(), strides_.get())),
-    values_info_(array_ptr),
-    sizeinfo_(array_ptr_->sizeinfo()) {
+    values_info_(array_ptr) {
     add_predecessor_(array_ptr);
 }
 
@@ -1639,7 +1635,7 @@ ssize_t TransposeNode::size() const { return array_ptr_->size(); }
 
 ssize_t TransposeNode::size(const State& state) const { return array_ptr_->size(state); }
 
-SizeInfo TransposeNode::sizeinfo() const { return this->sizeinfo_; }
+SizeInfo TransposeNode::sizeinfo() const { return SizeInfo(array_ptr_).substitute(1, true); }
 
 double TransposeNode::min() const { return values_info_.min; }
 

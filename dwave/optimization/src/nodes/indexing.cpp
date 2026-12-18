@@ -1297,7 +1297,8 @@ SizeInfo basicindexing_calculate_sizeinfo(
         }
     }
 
-    return sizeinfo.substitute(1);
+    // Substitute, but only partially (keep the same underlying array_ptr)
+    return sizeinfo.substitute(1, true);
 }
 
 ssize_t get_smallest_size_during_diff(ssize_t initial_size, const std::span<const Update> diff) {
@@ -1979,6 +1980,7 @@ void BasicIndexingNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
     assert(std::ranges::equal(this->array_ptr_->strides(), array_ptr->strides()));
 
     this->array_ptr_ = array_ptr;
+    sizeinfo_ = basicindexing_calculate_sizeinfo(this, array_ptr_, axis0_slice_);
 }
 
 void BasicIndexingNode::revert(State& state) const {

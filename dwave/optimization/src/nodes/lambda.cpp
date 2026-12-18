@@ -58,15 +58,33 @@ AccumulateZipNode::AccumulateZipNode(
     expression_ptr_(std::move(expression_ptr)),
     initial_(initial),
     operands_(operands),
-    sizeinfo_(operands.empty() ? SizeInfo(0) : operands_[0]->sizeinfo()) {
+    sizeinfo_(operands.empty() ? SizeInfo(0) : SizeInfo(operands[0]).substitute_fully()),
+    has_sizeinfo_predecessor_(true) {
     check(*expression_ptr_, operands, initial_);
+
+    // If our (fully-substituted) SizeInfo points to some Array, that is not this or already a
+    // predecessor, add it
+    has_sizeinfo_predecessor_ = has_sizeinfo_predecessor_ and sizeinfo_.array_ptr;
+    has_sizeinfo_predecessor_ = has_sizeinfo_predecessor_ and (sizeinfo_.array_ptr != this);
 
     if (std::holds_alternative<ArrayNode*>(initial_)) {
         // was checked in check() method
         add_predecessor_(std::get<ArrayNode*>(initial_));
+        has_sizeinfo_predecessor_ =
+            has_sizeinfo_predecessor_ and (sizeinfo_.array_ptr != std::get<ArrayNode*>(initial_));
     }
     for (const auto& op : operands_) {
         add_predecessor_(op);
+        has_sizeinfo_predecessor_ = has_sizeinfo_predecessor_ and (sizeinfo_.array_ptr != op);
+    }
+
+    if (has_sizeinfo_predecessor_) {
+        // Our (fully-substituted) SizeInfo points to some (other) Array; add it as a predecessor.
+        // SizeInfo::array_ptr points (as it should) to a const Array. We could chase
+        // down the predecessors to get a pointer to non-const, but const_cast seems safe enough
+        auto* node_ptr = const_cast<Node*>(dynamic_cast<const Node*>(sizeinfo_.array_ptr));
+        assert(node_ptr);
+        add_predecessor_(node_ptr);
     }
 }
 
@@ -358,9 +376,35 @@ void AccumulateZipNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
         assert(0 <= index);
     }
 
-    assert(0 <= index and static_cast<size_t>(index) < operands_.size());
-    operands_[index] = dynamic_cast<ArrayNode*>(node_ptr);
-    assert(operands_[index] != nullptr);
+    assert(0 <= index and static_cast<size_t>(index) < operands_.size() + 1);
+    if (static_cast<size_t>(index) < operands_.size()) {
+        operands_[index] = dynamic_cast<ArrayNode*>(node_ptr);
+        assert(operands_[index] != nullptr);
+        if (index == 0) {
+            sizeinfo_ = SizeInfo(operands_[0]).substitute_fully();
+            if (has_sizeinfo_predecessor_) {
+                auto* node_ptr = const_cast<Node*>(dynamic_cast<const Node*>(sizeinfo_.array_ptr));
+                assert(node_ptr);
+                ssize_t num_preds = predecessors().size();
+                Node::replace_predecessor_(num_preds - 1, node_ptr);
+                replace_size_predecessor_(node_ptr);
+            }
+        }
+    } else {
+        assert(has_sizeinfo_predecessor_);
+        replace_size_predecessor_(node_ptr);
+    }
+}
+
+void AccumulateZipNode::replace_size_predecessor_(Node* node_ptr) {
+    // We should be dynamic and have a SizeInfo pointing to something
+    assert(this->dynamic());
+    assert(sizeinfo_.array_ptr != nullptr);
+
+    const auto* array_ptr = dynamic_cast<const Array*>(node_ptr);
+    assert(array_ptr);
+    // Replace directly on the SizeInfo
+    sizeinfo_.array_ptr = array_ptr;
 }
 
 void AccumulateZipNode::revert(State& state) const {
@@ -390,11 +434,27 @@ NaryExpressionOpNode::NaryExpressionOpNode(
     ArrayOutputMixin(operands.empty() ? std::span<ssize_t, 0>() : operands[0]->shape()),
     expression_ptr_(std::move(expression_ptr)),
     operands_(operands),
-    sizeinfo_(operands.empty() ? SizeInfo(0) : operands_[0]->sizeinfo()) {
+    sizeinfo_(operands.empty() ? SizeInfo(0) : SizeInfo(operands_[0]).substitute_fully()),
+    has_sizeinfo_predecessor_(true) {
     check(*expression_ptr_, operands);
+
+    // If our (fully-substituted) SizeInfo points to some Array, that is not this or already a
+    // predecessor, add it
+    has_sizeinfo_predecessor_ = has_sizeinfo_predecessor_ and sizeinfo_.array_ptr;
+    has_sizeinfo_predecessor_ = has_sizeinfo_predecessor_ and (sizeinfo_.array_ptr != this);
 
     for (const auto& op : operands_) {
         add_predecessor_(op);
+        has_sizeinfo_predecessor_ = has_sizeinfo_predecessor_ and (sizeinfo_.array_ptr != op);
+    }
+
+    if (has_sizeinfo_predecessor_) {
+        // Our (fully-substituted) SizeInfo points to some (other) Array; add it as a predecessor.
+        // SizeInfo::array_ptr points (as it should) to a const Array. We could chase
+        // down the predecessors to get a pointer to non-const, but const_cast seems safe enough
+        auto* node_ptr = const_cast<Node*>(dynamic_cast<const Node*>(sizeinfo_.array_ptr));
+        assert(node_ptr);
+        add_predecessor_(node_ptr);
     }
 }
 
@@ -577,9 +637,35 @@ void NaryExpressionOpNode::propagate(State& state) const {
 void NaryExpressionOpNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
     Node::replace_predecessor_(index, node_ptr);
 
-    assert(0 <= index and static_cast<size_t>(index) < operands_.size());
-    operands_[index] = dynamic_cast<ArrayNode*>(node_ptr);
-    assert(operands_[index] != nullptr);
+    assert(0 <= index and static_cast<size_t>(index) < operands_.size() + 1);
+    if (static_cast<size_t>(index) < operands_.size()) {
+        operands_[index] = dynamic_cast<ArrayNode*>(node_ptr);
+        assert(operands_[index] != nullptr);
+        if (index == 0) {
+            sizeinfo_ = SizeInfo(operands_[0]).substitute_fully();
+            if (has_sizeinfo_predecessor_) {
+                auto* node_ptr = const_cast<Node*>(dynamic_cast<const Node*>(sizeinfo_.array_ptr));
+                assert(node_ptr);
+                ssize_t num_preds = predecessors().size();
+                Node::replace_predecessor_(num_preds - 1, node_ptr);
+                replace_size_predecessor_(node_ptr);
+            }
+        }
+    } else {
+        assert(has_sizeinfo_predecessor_);
+        replace_size_predecessor_(node_ptr);
+    }
+}
+
+void NaryExpressionOpNode::replace_size_predecessor_(Node* node_ptr) {
+    // We should be dynamic and have a SizeInfo pointing to something
+    assert(this->dynamic());
+    assert(sizeinfo_.array_ptr != nullptr);
+
+    const auto* array_ptr = dynamic_cast<const Array*>(node_ptr);
+    assert(array_ptr);
+    // Replace directly on the SizeInfo
+    sizeinfo_.array_ptr = array_ptr;
 }
 
 void NaryExpressionOpNode::revert(State& state) const {

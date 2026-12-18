@@ -82,7 +82,6 @@ class ExtractNode : public ArrayOutputMixin<EqualityMixin<ArrayNode>> {
     const Array* arr_ptr_;
 
     const ValuesInfo values_info_;
-    const SizeInfo sizeinfo_;
 };
 
 /// Choose elements from x or y depending on condition.
@@ -123,6 +122,8 @@ class WhereNode : public ArrayOutputMixin<EqualityMixin<ArrayNode>> {
  protected:
     void replace_predecessor_(ssize_t index, Node* node_ptr) override;
 
+    void replace_size_predecessor_(Node* node_ptr);
+
  private:
     // these are redundant, but convenient
     const Array* condition_ptr_;
@@ -130,7 +131,9 @@ class WhereNode : public ArrayOutputMixin<EqualityMixin<ArrayNode>> {
     const Array* y_ptr_;
 
     const ValuesInfo values_info_;
-    const SizeInfo sizeinfo_;
+    // Cached fully substituted SizeInfo
+    SizeInfo sizeinfo_;
+    bool has_sizeinfo_predecessor_;
 };
 
 }  // namespace dwave::optimization

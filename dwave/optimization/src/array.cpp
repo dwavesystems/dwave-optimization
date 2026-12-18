@@ -35,6 +35,13 @@
 
 namespace dwave::optimization {
 
+SizeInfo::SizeInfo(const Array* array_ptr) :
+    array_ptr(array_ptr->dynamic() ? array_ptr : nullptr),
+    multiplier(array_ptr->dynamic() ? 1 : 0),
+    offset(array_ptr->dynamic() ? 0 : array_ptr->size()),
+    min(array_ptr->dynamic() ? std::nullopt : std::make_optional(array_ptr->size())),
+    max(array_ptr->dynamic() ? std::nullopt : std::make_optional(array_ptr->size())) {}
+
 SizeInfo::SizeInfo(const Array* array_ptr, std::optional<ssize_t> min, std::optional<ssize_t> max) :
     array_ptr(array_ptr), multiplier(1), offset(0), min(min), max(max) {
     assert(array_ptr->dynamic());
@@ -62,16 +69,7 @@ bool SizeInfo::operator==(const SizeInfo& other) const {
     );
 }
 
-SizeInfo SizeInfo::substitute(ssize_t max_depth) const {
-    if (this->array_ptr == nullptr) {
-        assert(
-            this->min.has_value() and this->max.has_value() and
-            this->min.value() == this->max.value() and
-            "SizeInfo should either have an associated array or have its min and max be equal"
-        );
-        return *this;
-    }
-
+SizeInfo SizeInfo::substitute(ssize_t max_depth, bool partial) const {
     if (max_depth <= 0) return *this;
 
     using limits = std::numeric_limits<ssize_t>;
@@ -79,38 +77,49 @@ SizeInfo SizeInfo::substitute(ssize_t max_depth) const {
     // Recursively iterate up to the max_depth
     SizeInfo current = *this;
     for (auto _ : std::ranges::iota_view(0, max_depth)) {
-        // Check if substitution will do nothing, and return if so
-        const SizeInfo& parent = current.array_ptr->sizeinfo();
-        if (current.array_ptr == parent.array_ptr and parent.multiplier == 1 and
-            parent.offset == 0 and
-            current.min.value_or(limits::lowest()) >= parent.min.value_or(limits::max()) and
-            current.max.value_or(limits::max()) <= parent.max.value_or(limits::lowest())) {
+        if (current.array_ptr == nullptr) {
+            assert(
+                current.min.has_value() and current.max.has_value() and
+                current.min.value() == current.max.value() and
+                "SizeInfo should either have an associated array or have its min and max be equal"
+            );
             return current;
         }
 
         SizeInfo next = current.array_ptr->sizeinfo();
+
+        // If doing partial substitution and it would change the array_ptr, stop
+        if (partial and current.array_ptr != next.array_ptr) return current;
+
+        // Check if substitution will do nothing, and return if so.
+        // First do a partial update of the min and max, then check if we need to do the rest.
+        if (next.min) {
+            next.min =
+                std::max<ssize_t>(0, (*next.min * current.multiplier + current.offset).ceil());
+        }
+        if (next.max) {
+            next.max =
+                std::max<ssize_t>(0, (*next.max * current.multiplier + current.offset).ceil());
+        }
+        if (current.array_ptr == next.array_ptr and next.multiplier == 1 and next.offset == 0 and
+            current.min.value_or(limits::lowest()) >= next.min.value_or(limits::lowest()) and
+            current.max.value_or(limits::max()) <= next.max.value_or(limits::max())) {
+            return current;
+        }
 
         next.multiplier *= current.multiplier;
         assert((current.multiplier * next.offset).denominator() == 1);
         next.offset = static_cast<ssize_t>(current.multiplier * next.offset);
         next.offset += current.offset;
 
-        if (next.min) {
-            next.min =
-                std::max<ssize_t>(0, (*next.min * current.multiplier + current.offset).ceil());
-            if (current.min) {
-                next.min = std::max<ssize_t>(*next.min, *current.min);
-            }
+        if (next.min and current.min) {
+            next.min = std::max<ssize_t>(*next.min, *current.min);
         } else if (current.min) {
             next.min = current.min;
         }
 
-        if (next.max) {
-            next.max =
-                std::max<ssize_t>(0, (*next.max * current.multiplier + current.offset).ceil());
-            if (current.max) {
-                next.max = std::min<ssize_t>(*next.max, *current.max);
-            }
+        if (next.max and current.max) {
+            next.max = std::min<ssize_t>(*next.max, *current.max);
         } else if (current.max) {
             next.max = current.max;
         }

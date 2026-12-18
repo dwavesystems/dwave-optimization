@@ -244,6 +244,10 @@ const SizeInfo calculate_arange_sizeinfo(
     assert(start_low == start_high);
     // The size of this node is a linear function of the size of the node its
     // predecessor (the SizeNode defining `stop`) is listening to.
+    // Note that the sizeinfo of the SizeNode defining `stop` is exactly SizeInfo(1), and there
+    // is no way to recursively substitute beyond that. Consequently, to make sure that our members
+    // only contain references to direct predecessors, we will add `sizenode_pred_ptr` as a direct
+    // predecessor
     auto sizenode_pred_ptr = dynamic_cast<const ArrayNode*>(
         static_cast<const ArrayNode*>(std::get<const Array*>(stop))->predecessors()[0]
     );
@@ -277,7 +281,8 @@ ARangeNode::ARangeNode(ssize_t start, ssize_t stop, ssize_t step) :
     stop_(stop),
     step_(step),
     values_minmax_(calculate_values_minmax(start, stop, step)),
-    sizeinfo_(calculate_arange_sizeinfo(this, start, stop, step)) {}
+    sizeinfo_(calculate_arange_sizeinfo(this, start, stop, step)),
+    one_predecessor_is_stop_is_sizenode_(false) {}
 
 ARangeNode::ARangeNode(ssize_t start, ssize_t stop, ArrayNode* step) :
     ArrayOutputMixin(range_shape(start, stop, step)),
@@ -285,7 +290,8 @@ ARangeNode::ARangeNode(ssize_t start, ssize_t stop, ArrayNode* step) :
     stop_(stop),
     step_(step),
     values_minmax_(calculate_values_minmax(start, stop, step)),
-    sizeinfo_(calculate_arange_sizeinfo(this, start, stop, step)) {
+    sizeinfo_(calculate_arange_sizeinfo(this, start, stop, step)),
+    one_predecessor_is_stop_is_sizenode_(false) {
     add_predecessor_(step);
 }
 ARangeNode::ARangeNode(ssize_t start, ArrayNode* stop, ssize_t step) :
@@ -294,8 +300,15 @@ ARangeNode::ARangeNode(ssize_t start, ArrayNode* stop, ssize_t step) :
     stop_(stop),
     step_(step),
     values_minmax_(calculate_values_minmax(start, stop, step)),
-    sizeinfo_(calculate_arange_sizeinfo(this, start, stop, step)) {
+    sizeinfo_(calculate_arange_sizeinfo(this, start, stop, step)),
+    one_predecessor_is_stop_is_sizenode_(dynamic_cast<SizeNode*>(stop)) {
     add_predecessor_(stop);
+    if (one_predecessor_is_stop_is_sizenode_) {
+        // "Exactly one predecessor, it defines `stop`, and it is a SizeNode."
+        // Add the predecessor of the SizeNode as a predecessor so we are aware of sizeinfo changes.
+        assert(dynamic_cast<Array*>(stop->predecessors()[0]) == sizeinfo_.array_ptr);
+        add_predecessor_(stop->predecessors()[0]);
+    }
 }
 ARangeNode::ARangeNode(ssize_t start, ArrayNode* stop, ArrayNode* step) :
     ArrayOutputMixin(range_shape(start, stop, step)),
@@ -303,7 +316,8 @@ ARangeNode::ARangeNode(ssize_t start, ArrayNode* stop, ArrayNode* step) :
     stop_(stop),
     step_(step),
     values_minmax_(calculate_values_minmax(start, stop, step)),
-    sizeinfo_(calculate_arange_sizeinfo(this, start, stop, step)) {
+    sizeinfo_(calculate_arange_sizeinfo(this, start, stop, step)),
+    one_predecessor_is_stop_is_sizenode_(false) {
     add_predecessor_(stop);
     add_predecessor_(step);
 }
@@ -313,7 +327,8 @@ ARangeNode::ARangeNode(ArrayNode* start, ssize_t stop, ssize_t step) :
     stop_(stop),
     step_(step),
     values_minmax_(calculate_values_minmax(start, stop, step)),
-    sizeinfo_(calculate_arange_sizeinfo(this, start, stop, step)) {
+    sizeinfo_(calculate_arange_sizeinfo(this, start, stop, step)),
+    one_predecessor_is_stop_is_sizenode_(false) {
     add_predecessor_(start);
 }
 ARangeNode::ARangeNode(ArrayNode* start, ssize_t stop, ArrayNode* step) :
@@ -322,7 +337,8 @@ ARangeNode::ARangeNode(ArrayNode* start, ssize_t stop, ArrayNode* step) :
     stop_(stop),
     step_(step),
     values_minmax_(calculate_values_minmax(start, stop, step)),
-    sizeinfo_(calculate_arange_sizeinfo(this, start, stop, step)) {
+    sizeinfo_(calculate_arange_sizeinfo(this, start, stop, step)),
+    one_predecessor_is_stop_is_sizenode_(false) {
     add_predecessor_(start);
     add_predecessor_(step);
 }
@@ -332,7 +348,8 @@ ARangeNode::ARangeNode(ArrayNode* start, ArrayNode* stop, ssize_t step) :
     stop_(stop),
     step_(step),
     values_minmax_(calculate_values_minmax(start, stop, step)),
-    sizeinfo_(calculate_arange_sizeinfo(this, start, stop, step)) {
+    sizeinfo_(calculate_arange_sizeinfo(this, start, stop, step)),
+    one_predecessor_is_stop_is_sizenode_(false) {
     add_predecessor_(start);
     add_predecessor_(stop);
 }
@@ -342,7 +359,8 @@ ARangeNode::ARangeNode(ArrayNode* start, ArrayNode* stop, ArrayNode* step) :
     stop_(stop),
     step_(step),
     values_minmax_(calculate_values_minmax(start, stop, step)),
-    sizeinfo_(calculate_arange_sizeinfo(this, start, stop, step)) {
+    sizeinfo_(calculate_arange_sizeinfo(this, start, stop, step)),
+    one_predecessor_is_stop_is_sizenode_(false) {
     add_predecessor_(start);
     add_predecessor_(stop);
     add_predecessor_(step);
@@ -448,6 +466,11 @@ void ARangeNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
     if (std::holds_alternative<const Array*>(start_)) {
         if (index == 0) {
             // found it!
+            // If min/max change, we would need to update values_minmax_ too
+            assert(
+                std::visit(get_minmax(), start_) ==
+                std::make_pair(array_ptr->min(), array_ptr->max())
+            );
             start_ = array_ptr;
             return;
         }
@@ -460,7 +483,19 @@ void ARangeNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
     if (std::holds_alternative<const Array*>(stop_)) {
         if (index == 0) {
             // found it!
+            assert(
+                std::visit(get_minmax(), stop_) ==
+                std::make_pair(array_ptr->min(), array_ptr->max())
+            );
             stop_ = array_ptr;
+            // Update sizeinfo_ with new stop_
+            sizeinfo_ = calculate_arange_sizeinfo(this, start_, stop_, step_);
+            if (one_predecessor_is_stop_is_sizenode_) {
+                // If stop_ is a SizeNode, we need to update our predecessor too because
+                // the Sizenode's predecessor could have changed
+                Node::replace_predecessor_(1, node_ptr->predecessors()[0]);
+                replace_size_predecessor_(node_ptr->predecessors()[0]);
+            }
             return;
         }
 
@@ -469,11 +504,27 @@ void ARangeNode::replace_predecessor_(ssize_t index, Node* node_ptr) {
         index -= 1;
     }
 
-    // If we're here then step must be an array and index must be 0 (whether
-    // because that's what was passed or because we've changed it).
+    if (std::holds_alternative<const Array*>(step_)) {
+        // index must be 0 (whether because that's what was passed or because we've changed it).
+        assert(index == 0);
+        step_ = array_ptr;
+        return;
+    }
+
+    assert(one_predecessor_is_stop_is_sizenode_);
     assert(index == 0);
-    assert(std::holds_alternative<const Array*>(step_));
-    step_ = array_ptr;
+    replace_size_predecessor_(node_ptr);
+}
+
+void ARangeNode::replace_size_predecessor_(Node* node_ptr) {
+    // We should be in the "one_predecessor_is_stop_is_sizenode_" case
+    assert(one_predecessor_is_stop_is_sizenode_);
+    assert(sizeinfo_.array_ptr != nullptr);
+
+    const auto* array_ptr = dynamic_cast<const Array*>(node_ptr);
+    assert(array_ptr);
+    // Replace directly on the SizeInfo
+    sizeinfo_.array_ptr = array_ptr;
 }
 
 void ARangeNode::revert(State& state) const {

@@ -69,7 +69,7 @@ struct SizeInfo {
         array_ptr(nullptr), multiplier(0), offset(size), min(size), max(size) {
         assert(size >= 0);
     }
-    explicit SizeInfo(const Array* array_ptr) : SizeInfo(array_ptr, std::nullopt, std::nullopt) {}
+    explicit SizeInfo(const Array* array_ptr);
     SizeInfo(const Array* array_ptr, std::optional<ssize_t> min, std::optional<ssize_t> max);
 
     friend bool operator==(const SizeInfo& lhs, const std::integral auto rhs) {
@@ -120,7 +120,13 @@ struct SizeInfo {
     // SizeInfos are printable
     friend std::ostream& operator<<(std::ostream& os, const SizeInfo& sizeinfo);
 
-    SizeInfo substitute(ssize_t max_depth = 1) const;
+    /// Recursively substitute to obtain a new SizeInfo, up to a max depth.
+    /// `partial = true` substitutes as long as the underlying array_ptr stays the same
+    SizeInfo substitute(ssize_t max_depth = 1, bool partial = false) const;
+
+    /// "Full" (up to some large depth) substitution.
+    /// Convenience method to collect magic numbers in one place
+    SizeInfo substitute_fully() const { return substitute(1'000'000); }
 
     const Array* array_ptr;
 

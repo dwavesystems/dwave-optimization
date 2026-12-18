@@ -793,7 +793,7 @@ SizeInfo reducenode_calculate_sizeinfo(
     if (array_ptr->size() == 0) return SizeInfo(node_ptr);
 
     // Node size is derived from its predecessor's size.
-    return array_ptr->sizeinfo() / product(keep_axes(array_ptr->shape(), axes));
+    return SizeInfo(array_ptr).substitute(1, true) / product(keep_axes(array_ptr->shape(), axes));
 }
 }  // namespace
 
@@ -810,8 +810,7 @@ ReduceNode<BinaryOp>::ReduceNode(
     initial(initial),
     array_ptr_(array_ptr),
     axes_(normalize_axes(array_ptr, axes)),
-    values_info_(values_info<BinaryOp>(array_ptr_, axes_, initial)),
-    sizeinfo_(reducenode_calculate_sizeinfo(this, array_ptr_, axes_)) {
+    values_info_(values_info<BinaryOp>(array_ptr_, axes_, initial)) {
     this->add_predecessor_(array_ptr);
 }
 
@@ -1114,6 +1113,11 @@ template <class BinaryOp>
 ssize_t ReduceNode<BinaryOp>::size(const State& state) const {
     if (ssize_t size = this->size(); size >= 0) return size;  // if we're not dynamic
     return this->template data_ptr_<ReduceNodeData<BinaryOp>>(state)->size();
+}
+
+template <class BinaryOp>
+SizeInfo ReduceNode<BinaryOp>::sizeinfo() const {
+    return reducenode_calculate_sizeinfo(this, array_ptr_, axes_);
 }
 
 template <class BinaryOp>

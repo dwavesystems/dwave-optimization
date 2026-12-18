@@ -350,9 +350,9 @@ class Node {
     /// Return the successors of the node.
     const std::vector<SuccessorView>& successors() const { return successors_; }
 
-    /// Take the successors from `from` and make them successors of the node.
-    /// Note that this bypasses most checks! Use with extreme caution as it
-    /// make create undefined models.
+    /// Take the successors from `from` and make them successors of the
+    /// node. Note that this bypasses most checks! Use with extreme caution as it make create
+    /// undefined models.
     void take_successors(Node& from);
 
     /// The current topological index. Will be negative if unsorted.
@@ -441,6 +441,10 @@ class Node {
 
     std::vector<Node*> predecessors_;
     std::vector<SuccessorView> successors_;
+
+    // Listened-to and listening Predecessors and Successors:
+    // Separate from main predecessors and successors for state propagation.
+    // Two-way unlike holding onto a copy of the expired_ptr_
 
     // Used to signal whether the node is expired to observers. Should be set
     // to true when the Node is deallocated.
