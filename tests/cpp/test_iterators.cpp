@@ -12,17 +12,25 @@
 //    See the License for the specific language governing permissions and
 //    limitations under the License.
 
+#include <algorithm>
 #include <array>
+#include <concepts>
+#include <iterator>
 #include <numeric>
+#include <ranges>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
-#include <catch2/benchmark/catch_benchmark_all.hpp>
 #include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <catch2/matchers/catch_matchers.hpp>
 #include <catch2/matchers/catch_matchers_all.hpp>
 
+#include "dwave-optimization/common.hpp"
 #include "dwave-optimization/iterators.hpp"
+#include "dwave-optimization/typing.hpp"
 
 using Catch::Matchers::RangeEquals;
 
@@ -65,29 +73,37 @@ TEMPLATE_PRODUCT_TEST_CASE(
      (const long, const long),
      (const long long, const long long))
 ) {
-    using To = TestType::value_type;
+    STATIC_REQUIRE(std::is_nothrow_constructible<TestType>::value);
+    STATIC_REQUIRE(std::is_copy_constructible<TestType>::value);
+    STATIC_REQUIRE(std::is_nothrow_move_constructible<TestType>::value);
+    STATIC_REQUIRE(std::is_copy_assignable<TestType>::value);
+    STATIC_REQUIRE(std::is_nothrow_move_assignable<TestType>::value);
 
-    static_assert(std::is_nothrow_constructible<TestType>::value);
-    static_assert(std::is_nothrow_copy_constructible<TestType>::value);
-    static_assert(std::is_nothrow_move_constructible<TestType>::value);
-    static_assert(std::is_nothrow_copy_assignable<TestType>::value);
-    static_assert(std::is_nothrow_move_assignable<TestType>::value);
-
-    static_assert(std::random_access_iterator<TestType>);
-    static_assert(not std::contiguous_iterator<TestType>);
+    STATIC_REQUIRE(std::random_access_iterator<TestType>);
+    STATIC_REQUIRE(not std::contiguous_iterator<TestType>);
 
     // BufferIterator is always an input iterator
-    static_assert(std::input_iterator<TestType>);
+    STATIC_REQUIRE(std::input_iterator<TestType>);
 
-    // But it's only sometimes an output iterator
-    if constexpr (not std::is_const<To>::value) {
-        static_assert(std::output_iterator<TestType, To>);
-    } else {
-        static_assert(not std::output_iterator<TestType, To>);
-    }
+    // The iterator public types match the behavior
+    STATIC_REQUIRE(std::same_as<typename TestType::value_type, std::iter_value_t<TestType>>);
+    STATIC_REQUIRE(std::same_as<typename TestType::reference, std::iter_reference_t<TestType>>);
+    STATIC_REQUIRE(
+        std::same_as<typename TestType::difference_type, std::iter_difference_t<TestType>>
+    );
+
+    STATIC_REQUIRE(std::same_as<typename TestType::reference, decltype(*TestType{})>);
+
+    // We can work with default sentinels
+    STATIC_REQUIRE(std::sized_sentinel_for<std::default_sentinel_t, TestType>);
 
     SECTION("BufferIterator<...>()") {
         auto it = TestType();
+
+        // Defaults to a 1D length-0 iterator
+        CHECK_THAT(it.location(), RangeEquals({0}));
+        CHECK_THAT(it.shape(), RangeEquals({0}));
+        CHECK_THAT(it.strides(), RangeEquals({0}));
 
         CHECK(it == std::default_sentinel);
         CHECK(std::default_sentinel == it);
@@ -107,9 +123,7 @@ TEMPLATE_PRODUCT_TEST_CASE(
         CHECK(it - TestType() == 0);
         CHECK(TestType() - it == 0);
 
-        CHECK(it + 1 == it);  // does nothing
-
-        CHECK_THAT(it.location(), RangeEquals(std::vector<ssize_t>{}));
+        CHECK(it + 1 != it);  // the location is incremented
     }
 }
 
@@ -128,7 +142,7 @@ TEMPLATE_LIST_TEST_CASE("BufferIterator", "", DTypes) {
             auto it = BufferIterator<const double, const void>(buffer.data(), shape, strides);
 
             // the output of the iterator is double as requested
-            static_assert(std::same_as<decltype(*it), double>);
+            STATIC_REQUIRE(std::same_as<decltype(*it), double>);
 
             CHECK_THAT(std::ranges::subrange(it, it + buffer.size()), RangeEquals(buffer));
         }
@@ -141,9 +155,9 @@ TEMPLATE_LIST_TEST_CASE("BufferIterator", "", DTypes) {
 
             // the output of the iterator is double as requested
             if constexpr (std::same_as<TestType, double>) {
-                static_assert(std::same_as<decltype(*it), const double&>);
+                STATIC_REQUIRE(std::same_as<decltype(*it), const double&>);
             } else {
-                static_assert(std::same_as<decltype(*it), double>);
+                STATIC_REQUIRE(std::same_as<decltype(*it), double>);
             }
 
             CHECK_THAT(std::ranges::subrange(it, it + buffer.size()), RangeEquals(buffer));
@@ -153,7 +167,7 @@ TEMPLATE_LIST_TEST_CASE("BufferIterator", "", DTypes) {
             auto it = BufferIterator<TestType, TestType>(buffer.data(), shape, strides);
 
             // the output of the iterator is a non-const reference
-            static_assert(std::same_as<decltype(*it), TestType&>);
+            STATIC_REQUIRE(std::same_as<decltype(*it), TestType&>);
 
             CHECK_THAT(std::ranges::subrange(it, it + buffer.size()), RangeEquals(buffer));
 
@@ -173,7 +187,7 @@ TEMPLATE_LIST_TEST_CASE("BufferIterator", "", DTypes) {
             auto it = BufferIterator<const TestType, const void>(buffer.data(), shape, strides);
 
             // the output of the iterator is TestType as requested
-            static_assert(std::same_as<decltype(*it), TestType>);
+            STATIC_REQUIRE(std::same_as<decltype(*it), TestType>);
 
             for (const double& val : buffer) {
                 CHECK(*it == static_cast<TestType>(val));
@@ -195,30 +209,137 @@ TEMPLATE_LIST_TEST_CASE("BufferIterator", "", DTypes) {
 }
 
 TEST_CASE("BufferIterator") {
+    SECTION("Copy semantics") {
+        SECTION("4D") {
+            auto buffer = std::ranges::to<std::vector<double>>(std::views::iota(0, 2 * 3 * 4 * 5));
+
+            auto it1 = BufferIterator<const double, const double>(
+                buffer.data(),
+                std::vector<ssize_t>{2, 3, 4, 5},
+                std::vector<ssize_t>{480, 160, 40, 8}
+            );
+
+            auto it2 = it1 + 37;
+
+            CHECK_THAT(it1.shape(), RangeEquals({2, 3, 4, 5}));
+            CHECK_THAT(it1.strides(), RangeEquals({480, 160, 40, 8}));
+            CHECK_THAT(it1.location(), RangeEquals({0, 0, 0, 0}));
+
+            CHECK_THAT(it2.shape(), RangeEquals({2, 3, 4, 5}));
+            CHECK_THAT(it2.strides(), RangeEquals({480, 160, 40, 8}));
+            CHECK_THAT(it2.location(), RangeEquals({0, 1, 3, 2}));
+
+            SECTION("Copy construction") {
+                auto it3 = it1;
+                CHECK_THAT(it3.shape(), RangeEquals({2, 3, 4, 5}));
+                CHECK_THAT(it3.strides(), RangeEquals({480, 160, 40, 8}));
+                CHECK_THAT(it3.location(), RangeEquals({0, 0, 0, 0}));
+
+                auto it4 = it2;
+                CHECK_THAT(it4.shape(), RangeEquals({2, 3, 4, 5}));
+                CHECK_THAT(it4.strides(), RangeEquals({480, 160, 40, 8}));
+                CHECK_THAT(it4.location(), RangeEquals({0, 1, 3, 2}));
+            }
+
+            SECTION("Copy assignment") {
+                auto it3 = BufferIterator<const double, const double>{};
+
+                it3 = it1;
+                CHECK_THAT(it3.shape(), RangeEquals({2, 3, 4, 5}));
+                CHECK_THAT(it3.strides(), RangeEquals({480, 160, 40, 8}));
+                CHECK_THAT(it3.location(), RangeEquals({0, 0, 0, 0}));
+
+                it3 = it2;
+                CHECK_THAT(it3.shape(), RangeEquals({2, 3, 4, 5}));
+                CHECK_THAT(it3.strides(), RangeEquals({480, 160, 40, 8}));
+                CHECK_THAT(it3.location(), RangeEquals({0, 1, 3, 2}));
+            }
+        }
+    }
+
     SECTION("Move semantics") {
-        const auto values = std::array<double, 2>{1, 2};
-        const auto shape = std::array<ssize_t, 1>{2};
-        const auto strides = std::array<ssize_t, 1>{sizeof(double)};
+        SECTION("2D") {
+            const auto values = std::array<double, 2>{1, 2};
+            const auto shape = std::array<ssize_t, 1>{2};
+            const auto strides = std::array<ssize_t, 1>{sizeof(double)};
 
-        auto it1 = BufferIterator<const double, const double>();
-        auto it2 = BufferIterator<const double>(values.data(), shape, strides);
+            auto it1 = BufferIterator<const double, const double>();
+            auto it2 = BufferIterator<const double>(values.data(), shape, strides);
 
-        CHECK_THAT(it1.location(), RangeEquals(std::vector<ssize_t>{}));
-        CHECK_THAT(it2.location(), RangeEquals(std::vector<ssize_t>{0}));
+            ++it2;  // increment it2 so the location is not default
 
-        SECTION("Move construction") {
-            auto it3 = BufferIterator<const double, const double>(std::move(it2));
+            CHECK_THAT(it2.location(), RangeEquals({1}));
+            CHECK_THAT(it2.shape(), RangeEquals(shape));
+            CHECK_THAT(it2.strides(), RangeEquals(strides));
 
-            CHECK_THAT(it1.location(), RangeEquals(std::vector<ssize_t>{}));
-            CHECK_THAT(it2.location(), RangeEquals(std::vector<ssize_t>{}));
-            CHECK_THAT(it3.location(), RangeEquals(std::vector<ssize_t>{0}));
+            SECTION("Move construction") {
+                auto it3 = BufferIterator<const double, const double>(std::move(it2));
+
+                CHECK_THAT(it3.location(), RangeEquals({1}));
+                CHECK_THAT(it3.shape(), RangeEquals(shape));
+                CHECK_THAT(it3.strides(), RangeEquals(strides));
+
+                // it2 is left in the default state
+                CHECK(it2 == BufferIterator<const double, const double>());
+            }
+
+            SECTION("Move assignment") {
+                it1 = std::move(it2);
+
+                CHECK_THAT(it1.location(), RangeEquals({1}));
+                CHECK_THAT(it1.shape(), RangeEquals(shape));
+                CHECK_THAT(it1.strides(), RangeEquals(strides));
+
+                // it2 is left in a valid state. As a technical detail it's equal
+                // to what it1 was, i.e. empty
+                CHECK(it2 == BufferIterator<const double, const double>());
+            }
         }
 
-        SECTION("Move assignment") {
-            it1 = std::move(it2);
+        SECTION("4D") {
+            auto buffer = std::ranges::to<std::vector<double>>(std::views::iota(0, 2 * 3 * 4 * 5));
 
-            CHECK_THAT(it1.location(), RangeEquals(std::vector<ssize_t>{0}));
-            CHECK_THAT(it2.location(), RangeEquals(std::vector<ssize_t>{}));
+            auto it1 = BufferIterator<const double, const double>(
+                buffer.data(),
+                std::vector<ssize_t>{2, 3, 4, 5},
+                std::vector<ssize_t>{480, 160, 40, 8}
+            );
+
+            auto it2 = it1 + 37;
+
+            CHECK_THAT(it1.shape(), RangeEquals({2, 3, 4, 5}));
+            CHECK_THAT(it1.strides(), RangeEquals({480, 160, 40, 8}));
+            CHECK_THAT(it1.location(), RangeEquals({0, 0, 0, 0}));
+
+            CHECK_THAT(it2.shape(), RangeEquals({2, 3, 4, 5}));
+            CHECK_THAT(it2.strides(), RangeEquals({480, 160, 40, 8}));
+            CHECK_THAT(it2.location(), RangeEquals({0, 1, 3, 2}));
+
+            SECTION("Move construction") {
+                auto it3 = std::move(it1);
+                CHECK_THAT(it3.shape(), RangeEquals({2, 3, 4, 5}));
+                CHECK_THAT(it3.strides(), RangeEquals({480, 160, 40, 8}));
+                CHECK_THAT(it3.location(), RangeEquals({0, 0, 0, 0}));
+
+                auto it4 = std::move(it2);
+                CHECK_THAT(it4.shape(), RangeEquals({2, 3, 4, 5}));
+                CHECK_THAT(it4.strides(), RangeEquals({480, 160, 40, 8}));
+                CHECK_THAT(it4.location(), RangeEquals({0, 1, 3, 2}));
+            }
+
+            SECTION("Move assignment") {
+                auto it3 = BufferIterator<const double, const double>{};
+
+                it3 = std::move(it1);
+                CHECK_THAT(it3.shape(), RangeEquals({2, 3, 4, 5}));
+                CHECK_THAT(it3.strides(), RangeEquals({480, 160, 40, 8}));
+                CHECK_THAT(it3.location(), RangeEquals({0, 0, 0, 0}));
+
+                it3 = std::move(it2);
+                CHECK_THAT(it3.shape(), RangeEquals({2, 3, 4, 5}));
+                CHECK_THAT(it3.strides(), RangeEquals({480, 160, 40, 8}));
+                CHECK_THAT(it3.location(), RangeEquals({0, 1, 3, 2}));
+            }
         }
     }
 
@@ -397,10 +518,14 @@ TEST_CASE("BufferIterator") {
 
     GIVEN("An empty buffer with shape (0,)") {
         std::array<double, 0> buffer;
-        std::array<ssize_t, 3> shape{0};
-        std::array<ssize_t, 3> strides{0};
+        std::array<ssize_t, 1> shape{0};
+        std::array<ssize_t, 1> strides{0};
         auto it = BufferIterator<double>(buffer.data(), shape, strides);
         CHECK(it == std::default_sentinel);
+
+        CHECK_THAT(it.shape(), RangeEquals({0}));
+        CHECK_THAT(it.strides(), RangeEquals({0}));
+        CHECK_THAT(it.location(), RangeEquals({0}));
     }
 
     GIVEN("An empty buffer with shape (3, 0, 2)") {
@@ -409,6 +534,19 @@ TEST_CASE("BufferIterator") {
         std::array<ssize_t, 3> strides{0, 0, 0};
         auto it = BufferIterator<double>(buffer.data(), shape, strides);
         CHECK(it == std::default_sentinel);
+
+        CHECK_THAT(it.shape(), RangeEquals({3, 0, 2}));
+        CHECK_THAT(it.strides(), RangeEquals({0, 0, 0}));
+        CHECK_THAT(it.location(), RangeEquals({3, 0, 0}));  // it was moved to the end
+
+        // Because begin == end, the only defined relationships are comparison, distance, and +/-0
+        auto it2 = it;
+        CHECK(it == it2);
+        CHECK(it == std::default_sentinel);
+        CHECK(it - it2 == 0);
+        CHECK(it - std::default_sentinel == 0);
+        CHECK((it + 0) == it);
+        CHECK((it - 0) == it);
     }
 
     GIVEN("A buffer of int32 each separated by 3 pad bytes") {
@@ -449,11 +587,14 @@ TEST_CASE("BufferIterator") {
     GIVEN("An unsorted buffer of doubles") {
         std::vector<double> buffer{2, 6, 7, 0, 8, 9, 5, 1, 4, 3};
 
+        STATIC_REQUIRE(std::output_iterator<BufferIterator<double, double>, double>);
+
         THEN("We can sort it as a 1d array using BufferIterator and std::sort()") {
             std::array<ssize_t, 1> shape{10};
             std::array<ssize_t, 1> strides{sizeof(double)};
 
             auto begin = BufferIterator<double, double>(buffer.data(), shape, strides);
+
             auto end = begin + 10;
 
             std::sort(begin, end);
