@@ -26,6 +26,7 @@ from dwave.optimization.symbols import (
     Add,
     And,
     ARange,
+    ArgMax,
     ArgSort,
     BinCount,
     BroadcastTo,
@@ -77,6 +78,7 @@ __all__ = [
     "absolute",
     "add",
     "arange",
+    "argmax",
     "argsort",
     "as_array_symbols",
     "atleast_1d",
@@ -334,6 +336,53 @@ def arange(
         step = 1
 
     return ARange(start, stop, step)
+
+
+def argmax(array: ArraySymbol, axis: int | None = None) -> ArgMax:
+    """Return the indices of the maximum values along an axis.
+
+    By default (``axis=None``), the search is performed over the flattened array
+    in C-order and returns a scalar index. When an integer ``axis`` is given,
+    that dimension is removed from the output shape. In case of multiple
+    occurrences of the maximum value, the index of the first occurrence is
+    returned.
+
+    Unlike NumPy's :func:`~numpy.argmax`, empty arrays (or dynamic arrays that
+    may be empty) are rejected even when the empty dimension is not the searched
+    axis. Explicit axes on scalar inputs are also rejected. For guaranteed
+    non-empty dynamic inputs, only ``axis=None`` and ``axis=0`` (or its
+    negative equivalent) are currently supported.
+
+    Args:
+        array: Non-empty array symbol to search.
+        axis: Axis along which to search. If ``None`` (the default), the index
+            is into the flattened array.
+
+    Returns:
+        Successor symbol holding the indices of the maximum values.
+
+    Examples:
+        >>> from dwave.optimization import Model, argmax
+        >>>
+        >>> model = Model()
+        >>> a = model.constant([[5, 2, 7], [4, 9, 1]])
+        >>> flat = argmax(a)
+        >>> col = argmax(a, axis=0)
+        >>> with model.lock():
+        ...     model.states.resize(1)
+        ...     print(flat.state())
+        ...     print(col.state())
+        4.0
+        [0. 1. 0.]
+
+    See Also:
+        :class:`~dwave.optimization.symbols.ArgMax`: Generated symbol
+
+        :func:`~numpy.argmax`: :doc:`NumPy <numpy:index>` function
+
+    .. versionadded:: 0.8.2
+    """
+    return ArgMax(array, axis=axis)
 
 
 def argsort(array: ArraySymbol) -> ArgSort:

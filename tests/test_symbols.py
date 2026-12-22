@@ -600,6 +600,344 @@ class TestARange(utils.SymbolTests):
             np.testing.assert_array_equal(array.state(0), [2, -1, -1])
 
 
+class TestArgMax(utils.SymbolTests):
+    def generate_symbols(self):
+        model = Model()
+        c = model.constant(np.arange(24).reshape(2, 3, 4))
+        flat = dwave.optimization.symbols.ArgMax(c)
+        ax = dwave.optimization.symbols.ArgMax(c, axis=1)
+
+        with model.lock():
+            yield flat
+            yield ax
+
+    def test_info(self):
+        model = Model()
+        c = model.constant([1.1, 2.2, 3.3])
+        a = dwave.optimization.mathematical.argmax(c)
+        info = a.info()
+        self.assertTrue(info.integral)
+        self.assertEqual(info.min, 0)
+        self.assertEqual(info.max, 2)
+
+    def test_shape(self):
+        model = Model()
+        c = model.constant([[1, 2, 3], [4, 5, 6]])
+        a_1 = dwave.optimization.mathematical.argmax(c)
+        a_2 = dwave.optimization.mathematical.argmax(c, axis=0)
+        a_3 = dwave.optimization.mathematical.argmax(c, axis=1)
+
+        self.assertEqual(a_1.shape(), tuple())
+        self.assertEqual(a_2.shape(), (3,))
+        self.assertEqual(a_3.shape(), (2,))
+
+    def test_flat(self):
+        """Validate that passing no value for the axis parameter matches
+        expected NumPy behavior.
+        """
+
+        model = Model()
+        c_arr = np.arange(6).reshape(2, 3)
+        x = model.integer((2, 3))
+        c = model.constant(c_arr)
+        s = x + c
+        a = dwave.optimization.mathematical.argmax(s)
+
+        with model.lock():
+            model.states.resize(1)
+            x_arr_1 = np.zeros((2, 3))
+            x.set_state(0, x_arr_1)
+            np.testing.assert_array_equal(a.state(0), np.argmax(c_arr + x_arr_1))
+
+            x_arr_2 = np.array([[0, 6, 0], [9, 0, 0]])
+            x.set_state(0, x_arr_2)
+            np.testing.assert_array_equal(a.state(0), np.argmax(c_arr + x_arr_2))
+
+    def test_axis(self):
+        """Validate that passing a valid value for the axis parameter results
+        in an array output and matches Numpy behavior.
+        """
+
+        model = Model()
+        c_arr = np.arange(6).reshape(2, 3)
+        x = model.integer((2, 3))
+        c = model.constant(c_arr)
+        s = x + c
+        a_1 = dwave.optimization.mathematical.argmax(s, axis=0)
+        a_2 = dwave.optimization.mathematical.argmax(s, axis=1)
+
+        with model.lock():
+            model.states.resize(1)
+            x_arr_1 = np.zeros((2, 3))
+            x.set_state(0, x_arr_1)
+            np.testing.assert_array_equal(a_1.state(0), np.argmax(c_arr + x_arr_1, axis=0))
+            np.testing.assert_array_equal(a_2.state(0), np.argmax(c_arr + x_arr_1, axis=1))
+
+            x_arr_2 = np.array([[0, 6, 0], [9, 0, 0]])
+            x.set_state(0, x_arr_2)
+            np.testing.assert_array_equal(a_1.state(0), np.argmax(c_arr + x_arr_2, axis=0))
+            np.testing.assert_array_equal(a_2.state(0), np.argmax(c_arr + x_arr_2, axis=1))
+
+    def test_high_dim(self):
+        """Validate NumPy equivalence for 3D and 4D inputs, for axis=None and
+        for every valid axis (positive and negative).
+        """
+        rng = np.random.default_rng(123)
+
+        for shape in [(2, 3, 4), (2, 3, 2, 3)]:
+            with self.subTest(shape=shape):
+                model = Model()
+                x = model.integer(shape)
+                # a permutation guarantees distinct values, so there are no ties
+                arr = rng.permutation(math.prod(shape)).reshape(shape)
+
+                nodes = {None: dwave.optimization.mathematical.argmax(x)}
+                for axis in range(-len(shape), len(shape)):
+                    nodes[axis] = dwave.optimization.mathematical.argmax(x, axis=axis)
+
+                with model.lock():
+                    model.states.resize(1)
+                    x.set_state(0, arr)
+                    for axis, node in nodes.items():
+                        with self.subTest(axis=axis):
+                            np.testing.assert_array_equal(node.state(0), np.argmax(arr, axis=axis))
+
+    def test_tie_flat(self):
+        """Validate that, with axis=None, ties resolve to the first occurrence
+        in the flattened (C-order) array, matching NumPy.
+        """
+        model = Model()
+        x = model.integer((2, 3))
+        a = dwave.optimization.mathematical.argmax(x)
+
+        cases = [
+            # (state, expected flat index)
+            ([[1, 5, 2], [5, 0, 5]], 1),  # tie across rows: first occurrence wins
+            ([[0, 0, 0], [0, 0, 0]], 0),  # everything tied
+            ([[0, 3, 3], [3, 0, 0]], 1),  # tie within a row and across rows
+        ]
+
+        with model.lock():
+            model.states.resize(1)
+            for arr, expected in cases:
+                with self.subTest(arr=arr):
+                    x.set_state(0, arr)
+                    np.testing.assert_array_equal(a.state(0), expected)
+
+    def test_tie_axis(self):
+        """Validate that, with an axis, ties resolve to the first occurrence
+        along that axis, matching NumPy.
+        """
+        model = Model()
+        x = model.integer((2, 3))
+        a_0 = dwave.optimization.mathematical.argmax(x, axis=0)
+        a_1 = dwave.optimization.mathematical.argmax(x, axis=1)
+
+        cases = [
+            # (state, expected for axis=0, expected for axis=1)
+            ([[1, 5, 2], [5, 0, 5]], [1, 0, 1], [1, 0]),
+            ([[1, 5, 5], [5, 0, 5]], [1, 0, 0], [1, 0]),  # tie along axis 0 (column 2)
+            ([[4, 4, 4], [4, 4, 4]], [0, 0, 0], [0, 0]),  # everything tied
+        ]
+
+        with model.lock():
+            model.states.resize(1)
+            for arr, expected_0, expected_1 in cases:
+                with self.subTest(arr=arr):
+                    x.set_state(0, arr)
+                    np.testing.assert_array_equal(expected_0, np.argmax(arr, axis=0))
+                    np.testing.assert_array_equal(expected_1, np.argmax(arr, axis=1))
+                    np.testing.assert_array_equal(a_0.state(0), expected_0)
+                    np.testing.assert_array_equal(a_1.state(0), expected_1)
+
+    def test_none_predecessor(self):
+        with self.assertRaises(TypeError):
+            dwave.optimization.mathematical.argmax(None)
+
+    def test_invalid_axis_type(self):
+        """Validate that anything other than None or an integer raises a
+        TypeError (NumPy's argmax does not accept a tuple of axes) and does
+        not add a symbol to the model.
+        """
+        model = Model()
+        c = model.constant(np.arange(6).reshape(2, 3))
+        num_symbols = model.num_symbols()
+
+        for axis in [(0, 1), [0], np.array([0]), 1.5, "0", True]:
+            with self.subTest(axis=axis):
+                with self.assertRaises(TypeError):
+                    dwave.optimization.mathematical.argmax(c, axis=axis)
+
+        self.assertEqual(model.num_symbols(), num_symbols)  # no side-effects
+
+    def test_axis_out_of_range(self):
+        """Validate that an axis outside [-ndim, ndim) raises a ValueError and
+        does not add a symbol to the model.
+        """
+        model = Model()
+        c = model.constant(np.arange(6).reshape(2, 3))
+        num_symbols = model.num_symbols()
+
+        for axis in [2, -3, 100, -100]:
+            with self.subTest(axis=axis):
+                with self.assertRaises(ValueError):
+                    dwave.optimization.mathematical.argmax(c, axis=axis)
+
+        self.assertEqual(model.num_symbols(), num_symbols)  # no side-effects
+
+        # the boundary values on either side are valid
+        for axis in [-2, 1]:
+            with self.subTest(axis=axis):
+                dwave.optimization.mathematical.argmax(c, axis=axis)
+
+    def test_zero_dimension_input(self):
+        """Validate that a 0-d (scalar) predecessor works with axis=None and
+        produces a scalar 0, matching NumPy.
+        """
+        model = Model()
+        const = model.constant(7)
+        x = model.integer()
+        a_const = dwave.optimization.mathematical.argmax(const)
+        a_x = dwave.optimization.mathematical.argmax(x)
+
+        self.assertEqual(a_const.shape(), tuple())
+        self.assertEqual(a_x.shape(), tuple())
+
+        with model.lock():
+            model.states.resize(1)
+            x.set_state(0, 5)
+            np.testing.assert_array_equal(a_const.state(0), 0)
+            np.testing.assert_array_equal(a_x.state(0), 0)
+
+    def test_empty_predecessors(self):
+        """Validate that predecessors with no elements to search raise a
+        ValueError, including dynamic arrays that may be empty,
+        and that no symbol is added to the model.
+        """
+        model = Model()
+        empty = model.constant([])
+        empty_2d = model.constant(np.zeros((0, 3)))
+        dynamic = model.set(5)  # may have size 0
+        num_symbols = model.num_symbols()
+
+        with self.subTest("empty, axis=None"):
+            with self.assertRaises(ValueError):
+                dwave.optimization.mathematical.argmax(empty)
+
+        with self.subTest("empty, axis=0"):
+            with self.assertRaises(ValueError):
+                dwave.optimization.mathematical.argmax(empty, axis=0)
+
+        with self.subTest("empty along the searched axis"):
+            with self.assertRaises(ValueError):
+                dwave.optimization.mathematical.argmax(empty_2d, axis=0)
+
+        with self.subTest("empty along a non-searched axis"):
+            with self.assertRaises(ValueError):
+                dwave.optimization.mathematical.argmax(empty_2d, axis=1)
+
+        with self.subTest("dynamic"):
+            with self.assertRaises(ValueError):
+                dwave.optimization.mathematical.argmax(dynamic)
+
+        self.assertEqual(model.num_symbols(), num_symbols)  # no side-effects
+
+    def test_zero_dimension_explicit_axis(self):
+        """Explicit axes on scalar inputs raise ValueError without mutating the model."""
+        model = Model()
+        scalar = model.constant(7)
+        num_symbols = model.num_symbols()
+
+        for axis in [0, -1]:
+            with self.subTest(axis=axis):
+                with self.assertRaises(ValueError):
+                    dwave.optimization.mathematical.argmax(scalar, axis=axis)
+
+        self.assertEqual(model.num_symbols(), num_symbols)
+
+    def test_non_contiguous(self):
+        """Validate non-contiguous predecessors (transpose and strided slice)."""
+        model = Model()
+        arr = np.array([[1, 9, 3], [4, 2, 8]])
+        c = model.constant(arr)
+        t = dwave.optimization.mathematical.transpose(c)
+        strided = c[:, ::2]
+
+        t_flat = dwave.optimization.mathematical.argmax(t)
+        t_ax0 = dwave.optimization.mathematical.argmax(t, axis=0)
+        t_ax1 = dwave.optimization.mathematical.argmax(t, axis=1)
+        strided_flat = dwave.optimization.mathematical.argmax(strided)
+        strided_ax1 = dwave.optimization.mathematical.argmax(strided, axis=1)
+
+        with model.lock():
+            model.states.resize(1)
+            np.testing.assert_array_equal(t_flat.state(0), np.argmax(arr.T))
+            np.testing.assert_array_equal(t_ax0.state(0), np.argmax(arr.T, axis=0))
+            np.testing.assert_array_equal(t_ax1.state(0), np.argmax(arr.T, axis=1))
+            np.testing.assert_array_equal(strided_flat.state(0), np.argmax(arr[:, ::2]))
+            np.testing.assert_array_equal(strided_ax1.state(0), np.argmax(arr[:, ::2], axis=1))
+
+    def test_dynamic_non_empty(self):
+        """Guaranteed non-empty dynamic inputs support axis=None and axis=0/-ndim,
+        and reject other explicit axes.
+        """
+        model = Model()
+        arr = np.array([[1, 5, 2], [4, 3, 6], [9, 1, 0], [2, 8, 7]])
+        c = model.constant(arr)
+        s = model.set(4, min_size=1)
+        d = c[s]  # shape (-1, 3), guaranteed non-empty
+
+        flat = dwave.optimization.mathematical.argmax(d)
+        ax0 = dwave.optimization.mathematical.argmax(d, axis=0)
+        ax_neg = dwave.optimization.mathematical.argmax(d, axis=-2)
+
+        num_symbols = model.num_symbols()
+        for bad_axis in [1, -1]:
+            with self.subTest(bad_axis=bad_axis):
+                with self.assertRaises(ValueError):
+                    dwave.optimization.mathematical.argmax(d, axis=bad_axis)
+        self.assertEqual(model.num_symbols(), num_symbols)
+
+        with model.lock():
+            model.states.resize(1)
+            for subset in [[0, 1], [1, 2, 3], [2]]:
+                s.set_state(0, subset)
+                sub = arr[subset]
+                np.testing.assert_array_equal(flat.state(0), np.argmax(sub))
+                np.testing.assert_array_equal(ax0.state(0), np.argmax(sub, axis=0))
+                np.testing.assert_array_equal(ax_neg.state(0), np.argmax(sub, axis=-2))
+
+    def test_serialization_roundtrip_semantics(self):
+        """Round-tripping a model preserves axis semantics, output shapes, and values."""
+        arr = np.array([[5, 2, 7], [4, 9, 1]])
+        model = Model()
+        c = model.constant(arr)
+        flat = dwave.optimization.mathematical.argmax(c)
+        ax0 = dwave.optimization.mathematical.argmax(c, axis=0)
+        ax1 = dwave.optimization.mathematical.argmax(c, axis=-1)
+
+        with model.to_file() as f:
+            loaded = Model.from_file(f)
+
+        loaded_argmax = [
+            sym
+            for sym in loaded.iter_symbols()
+            if isinstance(sym, dwave.optimization.symbols.ArgMax)
+        ]
+        self.assertEqual(len(loaded_argmax), 3)
+
+        with loaded.lock():
+            loaded.states.resize(1)
+            expected = [
+                (flat.shape(), np.argmax(arr)),
+                (ax0.shape(), np.argmax(arr, axis=0)),
+                (ax1.shape(), np.argmax(arr, axis=-1)),
+            ]
+            for sym, (exp_shape, exp_val) in zip(loaded_argmax, expected):
+                self.assertEqual(sym.shape(), exp_shape)
+                np.testing.assert_array_equal(sym.state(0), exp_val)
+
+
 class TestArgSort(utils.SymbolTests):
     def generate_symbols(self):
         model = Model()

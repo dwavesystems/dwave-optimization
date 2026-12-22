@@ -1,0 +1,5 @@
+---
+features:
+  - |
+    Added ``ArgMax`` symbol/node and ``argmax`` mathematical function returning
+    the indices of the maximum values along an axis or of the flattened array.

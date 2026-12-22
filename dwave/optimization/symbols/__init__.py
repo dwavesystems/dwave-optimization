@@ -96,6 +96,7 @@ from dwave.optimization.symbols.reduce import (
     Prod,
     Sum,
 )
+from dwave.optimization.symbols.search import ArgMax
 from dwave.optimization.symbols.set_routines import IsDisjointCover, IsIn
 from dwave.optimization.symbols.softmax import SoftMax
 from dwave.optimization.symbols.sorting import ArgSort
@@ -126,6 +127,7 @@ __all__ = [
     "All",
     "And",
     "Any",
+    "ArgMax",
     "ArgSort",
     "BSpline",
     "BasicIndexing",
