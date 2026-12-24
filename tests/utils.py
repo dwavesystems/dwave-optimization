@@ -269,6 +269,15 @@ class BinaryOpTests(SymbolTests):
         with self.assertRaises(TypeError):
             self.symbol_op(lhs, object())
 
+    def test_none(self):
+        cls = type(next(self.generate_symbols()))
+        model = Model()
+        x = model.constant(1)
+        with self.assertRaises(TypeError):
+            cls(None, x)
+        with self.assertRaises(TypeError):
+            cls(x, None)
+
     def test_numpy_equivalence(self):
         lhs_array = np.arange(10)
         rhs_array = np.arange(1, 11)
@@ -343,6 +352,15 @@ class NaryOpTests(SymbolTests):
         model.lock()
         yield op_abc
 
+    def test_none(self):
+        cls = self.node_class()
+        model = Model()
+        x = model.constant(1)
+        with self.assertRaises(TypeError):
+            cls(None)
+        with self.assertRaises(TypeError):
+            cls(x, None)
+
     def test_scalar_input(self):
         model = Model()
         a, b, c = model.constant(-5), model.constant(7), model.constant(0)
@@ -410,6 +428,11 @@ class ReduceTests(SymbolTests):
         yield a
         yield b
         yield c
+
+    def test_none(self):
+        cls = type(next(self.generate_symbols()))
+        with self.assertRaises(TypeError):
+            cls(None)
 
     def test_initial(self):
         model = Model()
@@ -491,6 +514,11 @@ class UnaryOpTests(SymbolTests):
         op_a = self.symbol_op(a)
         model.lock()
         yield op_a
+
+    def test_none(self):
+        cls = type(next(self.generate_symbols()))
+        with self.assertRaises(TypeError):
+            cls(None)
 
     def test_scalar_input(self):
         for scalar in [-5, -0.5, 0, 1, 1.5]:
