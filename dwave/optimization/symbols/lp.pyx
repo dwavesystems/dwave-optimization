@@ -161,7 +161,7 @@ cdef class LinearProgram(Symbol):
 
     def __init__(
         self,
-        ArraySymbol c,
+        ArraySymbol c not None,
         ArraySymbol b_lb = None,
         ArraySymbol A = None,
         ArraySymbol b_ub = None,
@@ -413,7 +413,7 @@ cdef class LinearProgramFeasible(ArraySymbol):
     .. versionadded:: 0.6.0
     """
 
-    def __init__(self, Symbol lp):
+    def __init__(self, Symbol lp not None):
         cdef Model model = lp.model
 
         cdef LinearProgramNodeBase* base_ptr = dynamic_cast_ptr[LinearProgramNodeBase](lp.node_ptr)
@@ -440,7 +440,7 @@ cdef class LinearProgramObjectiveValue(ArraySymbol):
     .. versionadded:: 0.6.0
     """
 
-    def __init__(self, Symbol lp):
+    def __init__(self, Symbol lp not None):
         cdef Model model = lp.model
 
         cdef LinearProgramNodeBase* base_ptr = dynamic_cast_ptr[LinearProgramNodeBase](lp.node_ptr)
@@ -467,7 +467,7 @@ cdef class LinearProgramSolution(ArraySymbol):
     .. versionadded:: 0.6.0
     """
 
-    def __init__(self, Symbol lp):
+    def __init__(self, Symbol lp not None):
         cdef Model model = lp.model
 
         cdef LinearProgramNodeBase* base_ptr = dynamic_cast_ptr[LinearProgramNodeBase](lp.node_ptr)

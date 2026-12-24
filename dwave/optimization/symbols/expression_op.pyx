@@ -131,12 +131,18 @@ cdef class AccumulateZip(ArraySymbol):
 
         # Convert the operands into something we can pass to C++, and check that they all share a
         # model while we're at it
-        cdef Model model = operands[0].model
+        cdef Model model = None
         cdef vector[ArrayNode*] cppoperands
+        cdef ArraySymbol array
         for symbol in operands:
-            if symbol.model != model:
+            if not isinstance(symbol, ArraySymbol):
+                raise TypeError("all operands must be ArraySymbols")
+            array = <ArraySymbol>symbol
+            if model is None:
+                model = array.model
+            elif array.model != model:
                 raise ValueError("all predecessors must be from the same model")
-            cppoperands.push_back((<ArraySymbol?>symbol).array_ptr)
+            cppoperands.push_back(array.array_ptr)
 
         # Convert initial into something we can handle
         if isinstance(initial, ArraySymbol):
@@ -278,7 +284,7 @@ cdef class BinaryExpressionOp(ArraySymbol):
     .. versionadded:: 0.8.1
     """
 
-    def __init__(self, expression, ArraySymbol lhs, ArraySymbol rhs):
+    def __init__(self, expression, ArraySymbol lhs not None, ArraySymbol rhs not None):
         if not isinstance(expression, Expression):
             raise TypeError("expression must be of type Expression")
 
@@ -419,12 +425,18 @@ cdef class NaryExpressionOp(ArraySymbol):
 
         # Convert the operands into something we can pass to C++, and check that they all share a
         # model while we're at it
-        cdef Model model = operands[0].model
+        cdef Model model = None
         cdef vector[ArrayNode*] cppoperands
+        cdef ArraySymbol array
         for symbol in operands:
-            if symbol.model != model:
+            if not isinstance(symbol, ArraySymbol):
+                raise TypeError("all operands must be ArraySymbols")
+            array = <ArraySymbol>symbol
+            if model is None:
+                model = array.model
+            elif array.model != model:
                 raise ValueError("all predecessors must be from the same model")
-            cppoperands.push_back((<ArraySymbol?>symbol).array_ptr)
+            cppoperands.push_back(array.array_ptr)
 
         self.ptr = model._graph.emplace_node[NaryExpressionOpNode](
             expr._owning_ptr, cppoperands
@@ -521,7 +533,7 @@ cdef class UnaryExpressionOp(ArraySymbol):
     .. versionadded:: 0.8.1
     """
 
-    def __init__(self, expression, operand):
+    def __init__(self, expression, ArraySymbol operand not None):
         if not isinstance(expression, Expression):
             raise TypeError("expression must be of type Expression")
 
@@ -542,7 +554,7 @@ cdef class UnaryExpressionOp(ArraySymbol):
 
         # Convert the operand into something we can pass to C++
         cdef Model model = operand.model
-        cdef ArrayNode* cppoperand = (<ArraySymbol?>operand).array_ptr
+        cdef ArrayNode* cppoperand = operand.array_ptr
 
         self.ptr = model._graph.emplace_node[UnaryExpressionOpNode](expr._owning_ptr, cppoperand)
 

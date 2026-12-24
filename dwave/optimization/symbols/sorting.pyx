@@ -29,7 +29,7 @@ cdef class ArgSort(ArraySymbol):
 
     .. versionadded:: 0.6.4
     """
-    def __init__(self, ArraySymbol arr):
+    def __init__(self, ArraySymbol arr not None):
         cdef Model model = arr.model
 
         cdef ArgSortNode* ptr = model._graph.emplace_node[ArgSortNode](arr.array_ptr)

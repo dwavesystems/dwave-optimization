@@ -33,7 +33,7 @@ cdef class BSpline(ArraySymbol):
         :func:`~dwave.optimization.mathematical.bspline()`: Instantiation and
         usage of this symbol.
     """
-    def __init__(self, ArraySymbol x, k, t, c):
+    def __init__(self, ArraySymbol x not None, k, t, c):
 
         if not isinstance(k, int):
             raise TypeError("expected an int for k")

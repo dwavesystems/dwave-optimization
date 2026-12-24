@@ -58,7 +58,7 @@ cdef class AdvancedIndexing(ArraySymbol):
     See Also:
         :class:`.BasicIndexing`, :class:`.Permutation`
     """
-    def __init__(self, ArraySymbol array, *indices):
+    def __init__(self, ArraySymbol array not None, *indices):
         cdef Model model = array.model
 
         cdef vector[AdvancedIndexingNode.array_or_slice] cppindices
@@ -71,6 +71,8 @@ cdef class AdvancedIndexing(ArraySymbol):
 
                 cppindices.emplace_back(Slice())
             else:
+                if not isinstance(index, ArraySymbol):
+                    raise TypeError("indices must be slices or ArraySymbols")
                 array_index = index
                 if array_index.model is not model:
                     raise ValueError("mismatched parent models")
@@ -195,7 +197,7 @@ cdef class BasicIndexing(ArraySymbol):
     See Also:
         :class:`.AdvancedIndexing`, :class:`.Permutation`
     """
-    def __init__(self, ArraySymbol array, *indices):
+    def __init__(self, ArraySymbol array not None, *indices):
 
         cdef Model model = array.model
 
@@ -307,7 +309,7 @@ cdef class Permutation(ArraySymbol):
     See Also:
         :class:`.BasicIndexing`, :class:`.AdvancedIndexing`
     """
-    def __init__(self, ArraySymbol array, ArraySymbol x):
+    def __init__(self, ArraySymbol array not None, ArraySymbol x not None):
         # todo: Loosen the types accepted. But this Cython code doesn't yet have
         # the type heirarchy needed so for how we specify explicitly
         if not isinstance(array, Constant):

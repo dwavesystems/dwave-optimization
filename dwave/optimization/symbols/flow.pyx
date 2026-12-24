@@ -34,7 +34,7 @@ cdef class Extract(ArraySymbol):
         :class:`~dwave.optimization.symbols.Put`,
         :class:`~dwave.optimization.symbols.Where`
     """
-    def __init__(self, ArraySymbol condition, ArraySymbol arr):
+    def __init__(self, ArraySymbol condition not None, ArraySymbol arr not None):
         cdef Model model = condition.model
 
         if condition.model is not arr.model:
@@ -58,7 +58,7 @@ cdef class Where(ArraySymbol):
         :class:`~dwave.optimization.symbols.IsIn`,
         :class:`~dwave.optimization.symbols.Put`
     """
-    def __init__(self, ArraySymbol condition, ArraySymbol x, ArraySymbol y):
+    def __init__(self, ArraySymbol condition not None, ArraySymbol x not None, ArraySymbol y not None):
         cdef Model model = condition.model
 
         if condition.model is not x.model:

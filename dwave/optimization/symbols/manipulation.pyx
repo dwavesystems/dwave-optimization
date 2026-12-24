@@ -56,7 +56,7 @@ cdef class BroadcastTo(ArraySymbol):
 
     .. versionadded:: 0.6.5
     """
-    def __init__(self, ArraySymbol node, shape):
+    def __init__(self, ArraySymbol node not None, shape):
         cdef Model model = node.model
 
         cdef BroadcastToNode* ptr = model._graph.emplace_node[BroadcastToNode](
@@ -163,7 +163,7 @@ cdef class Copy(ArraySymbol):
 
     .. versionadded:: 0.5.1
     """
-    def __init__(self, ArraySymbol node):
+    def __init__(self, ArraySymbol node not None):
         cdef Model model = node.model
 
         cdef CopyNode* ptr = model._graph.emplace_node[CopyNode](node.array_ptr)
@@ -185,7 +185,7 @@ cdef class Put(ArraySymbol):
 
     .. versionadded:: 0.4.4
     """
-    def __init__(self, ArraySymbol array, ArraySymbol indices, ArraySymbol values):
+    def __init__(self, ArraySymbol array not None, ArraySymbol indices not None, ArraySymbol values not None):
         cdef Model model = array.model
 
         if indices.model is not model or values.model is not model:
@@ -216,7 +216,7 @@ cdef class Reshape(ArraySymbol):
 
     .. versionadded:: 0.5.1
     """
-    def __init__(self, ArraySymbol node, shape):
+    def __init__(self, ArraySymbol node not None, shape):
         cdef Model model = node.model
 
         self.ptr = model._graph.emplace_node[ReshapeNode](
@@ -271,7 +271,7 @@ cdef class Resize(ArraySymbol):
 
     .. versionadded:: 0.6.4
     """
-    def __init__(self, ArraySymbol symbol, shape, fill_value=None):
+    def __init__(self, ArraySymbol symbol not None, shape, fill_value=None):
         cdef Model model = symbol.model
 
         if fill_value is None:
@@ -337,7 +337,7 @@ cdef class Roll(ArraySymbol):
 
     .. versionadded:: 0.6.9
     """
-    def __init__(self, ArraySymbol array, shift, axis=None):
+    def __init__(self, ArraySymbol array not None, shift, axis=None):
         cdef Model model = array.model
 
         # First let's handle the axis argument. An empty axis signals that
@@ -434,7 +434,7 @@ cdef class Size(ArraySymbol):
         :meth:`~dwave.optimization.model.ArraySymbol.size`: Instantiation and
         usage of this symbol.
     """
-    def __init__(self, ArraySymbol array):
+    def __init__(self, ArraySymbol array not None):
         cdef Model model = array.model
 
         cdef SizeNode* ptr = model._graph.emplace_node[SizeNode](array.array_ptr)
@@ -458,7 +458,7 @@ cdef class Transpose(ArraySymbol):
 
     .. versionadded:: 0.6.8
     """
-    def __init__(self, ArraySymbol array):
+    def __init__(self, ArraySymbol array not None):
         cdef Model model = array.model
 
         cdef TransposeNode* ptr = model._graph.emplace_node[TransposeNode](array.array_ptr)

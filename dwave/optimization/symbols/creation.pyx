@@ -53,7 +53,7 @@ cdef class ARange(ArraySymbol):
     # Cython does not like fused types in the __init__, so we make a redundant one.
     # See https://github.com/cython/cython/issues/3758
     @staticmethod
-    def _init(ARange self, _start_type start, _stop_type stop, _step_type step):
+    def _init(ARange self not None, _start_type start, _stop_type stop, _step_type step):
         # There are eight possible combinations of inputs, and unfortunately we
         # need to check them all
         if _start_type is Py_ssize_t and _stop_type is Py_ssize_t and _step_type is Py_ssize_t:

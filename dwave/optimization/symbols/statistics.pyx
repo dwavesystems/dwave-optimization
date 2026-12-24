@@ -29,7 +29,7 @@ cdef class BinCount(ArraySymbol):
 
     .. versionadded:: 0.8.1
     """
-    def __init__(self, ArraySymbol arr):
+    def __init__(self, ArraySymbol arr not None):
         cdef Model model = arr.model
 
         cdef BinCountNode* ptr = model._graph.emplace_node[BinCountNode](arr.array_ptr)
@@ -46,7 +46,7 @@ cdef class Mean(ArraySymbol):
 
     .. versionadded:: 0.6.4
     """
-    def __init__(self, ArraySymbol arr):
+    def __init__(self, ArraySymbol arr not None):
         cdef Model model = arr.model
 
         cdef MeanNode* ptr = model._graph.emplace_node[MeanNode](arr.array_ptr)
