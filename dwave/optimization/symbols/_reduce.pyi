@@ -34,8 +34,8 @@ class _ReduceSymbol(ArraySymbol):
         self,
         array: ArraySymbol,
         *,
-        axis: None | int | tuple[int, ...],
-        initial: None | _NoValueType | float,
+        axis: None | int | tuple[int, ...] = None,
+        initial: None | _NoValueType | float = ...,
     ): ...
     @property
     def initial(self) -> None | float: ...
