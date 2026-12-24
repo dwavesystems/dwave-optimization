@@ -134,7 +134,7 @@ cdef class BinaryVariable(ArraySymbol):
     """
     def __init__(
         self,
-        Model model,
+        Model model not None,
         shape=None,
         lower_bound=None,
         upper_bound=None,
@@ -369,7 +369,7 @@ cdef class IntegerVariable(ArraySymbol):
     """
     def __init__(
         self,
-        Model model,
+        Model model not None,
         shape=None,
         lower_bound=None,
         upper_bound=None,

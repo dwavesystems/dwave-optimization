@@ -36,7 +36,7 @@ cdef class QuadraticModel(ArraySymbol):
         :meth:`~dwave.optimization.model.Model.quadratic_model`: Instantiation
         and usage of this symbol.
     """
-    def __init__(self, ArraySymbol x, quadratic, linear=None):
+    def __init__(self, ArraySymbol x not None, quadratic, linear=None):
         # Some checking on x
         if x.array_ptr.dynamic():
             raise ValueError("x cannot be dynamic")
@@ -58,7 +58,7 @@ cdef class QuadraticModel(ArraySymbol):
 
     @cython.boundscheck(False)
     @cython.wraparound(False)
-    def _init_from_coords(self, ArraySymbol x, quadratic, linear):
+    def _init_from_coords(self, ArraySymbol x not None, quadratic, linear):
         # x type etc is checked by __init__
         cdef Py_ssize_t num_variables = x.size()
         cdef bint binary = x.array_ptr.logical()
@@ -119,7 +119,7 @@ cdef class QuadraticModel(ArraySymbol):
         self.initialize_arraynode(x.model, self.ptr)
 
     @cython.wraparound(False)
-    def _init_from_qubo(self, ArraySymbol x, quadratic, linear):
+    def _init_from_qubo(self, ArraySymbol x not None, quadratic, linear):
         """Construct from a QUBO in D-Wave style. I.e. ``{(u, v): bias, ...}``"""
         # x type etc is checked by __init__
         cdef Py_ssize_t num_variables = x.size()

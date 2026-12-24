@@ -17,6 +17,17 @@ import numpy
 from dwave.optimization.model import ArraySymbol, Symbol
 
 class LinearProgram(Symbol):
+    def __init__(
+        self,
+        c: ArraySymbol,
+        b_lb: ArraySymbol | None = None,
+        A: ArraySymbol | None = None,
+        b_ub: ArraySymbol | None = None,
+        A_eq: ArraySymbol | None = None,
+        b_eq: ArraySymbol | None = None,
+        lb: ArraySymbol | None = None,
+        ub: ArraySymbol | None = None,
+    ): ...
     def feasible(self, index: int = 0) -> bool: ...
     def objective_value(self, index: int = 0) -> float: ...
     def state(self, index: int = 0) -> numpy.typing.NDArray[numpy.double]: ...

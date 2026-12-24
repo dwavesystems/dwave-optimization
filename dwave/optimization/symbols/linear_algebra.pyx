@@ -45,7 +45,7 @@ cdef class MatrixMultiply(ArraySymbol):
 
     .. versionadded:: 0.6.10
     """
-    def __init__(self, ArraySymbol x, ArraySymbol y):
+    def __init__(self, ArraySymbol x not None, ArraySymbol y not None):
         cdef Model model = x.model
         if y.model is not model:
             raise ValueError("operands must be from the same model")

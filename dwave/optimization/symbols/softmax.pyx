@@ -33,7 +33,7 @@ cdef class SoftMax(ArraySymbol):
 
     .. versionadded:: 0.6.5
     """
-    def __init__(self, ArraySymbol arr):
+    def __init__(self, ArraySymbol arr not None):
         cdef Model model = arr.model
 
         cdef SoftMaxNode* ptr = model._graph.emplace_node[SoftMaxNode](arr.array_ptr)

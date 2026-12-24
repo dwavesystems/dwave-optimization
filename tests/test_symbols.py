@@ -146,6 +146,20 @@ class TestAccumulateZip(utils.SymbolTests):
         with self.assertRaises(ValueError):
             dwave.optimization.symbols.AccumulateZip(expr, (c0,))
 
+    @typing.no_type_check
+    def test_none(self):
+        model = Model()
+        x = model.constant([1, 2])
+
+        @dwave.optimization.expression
+        def expr(a, b, c):
+            return a + b + c
+
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.AccumulateZip(expr, (None, x))
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.AccumulateZip(expr, (x, None))
+
 
 class TestAdd(utils.BinaryOpTests):
     def generate_symbols(self):
@@ -352,6 +366,17 @@ class TestAdvancedIndexing(unittest.TestCase):
         with self.assertRaisesRegex(IndexError, "array must not contain infs or NaNs"):
             x[1, [0, float("inf")], model.constant([0, 3])]
 
+    @typing.no_type_check
+    def test_none(self):
+        model = Model()
+        x = model.constant([1, 2, 3])
+        idx = model.constant([0, 1])
+
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.AdvancedIndexing(None, idx)
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.AdvancedIndexing(x, None)
+
 
 class TestAll(utils.SymbolTests):
     def generate_symbols(self):
@@ -415,6 +440,11 @@ class TestAll(utils.SymbolTests):
                 model.lock()
                 np.testing.assert_array_equal(symbol.state(0), arr.all())
                 model.unlock()
+
+    @typing.no_type_check
+    def test_none(self):
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.All(None)
 
 
 class TestAnd(utils.BinaryOpTests):
@@ -526,6 +556,11 @@ class TestAny(utils.SymbolTests):
                 np.testing.assert_array_equal(symbol.state(0), arr.any())
                 model.unlock()
 
+    @typing.no_type_check
+    def test_none(self):
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.Any(None)
+
 
 class TestArrayValidation(utils.SymbolTests):
     def generate_symbols(self):
@@ -537,6 +572,11 @@ class TestArrayValidation(utils.SymbolTests):
 
     def test_namespace(self):
         pass
+
+    @typing.no_type_check
+    def test_none(self):
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols._ArrayValidation(None)
 
 
 class TestARange(utils.SymbolTests):
@@ -603,6 +643,15 @@ class TestARange(utils.SymbolTests):
             set.set_state(0, [2])
             np.testing.assert_array_equal(array.state(0), [2, -1, -1])
 
+    @typing.no_type_check
+    def test_none(self):
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.ARange(None, 10, 1)
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.ARange(0, None, 1)
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.ARange(0, 10, None)
+
 
 class TestArgSort(utils.SymbolTests):
     def generate_symbols(self):
@@ -624,6 +673,13 @@ class TestArgSort(utils.SymbolTests):
             model.states.resize(1)
             s.set_state(0, [1, 4, 2])
             np.testing.assert_array_equal(b.state(), [0, 2, 1])
+
+    @typing.no_type_check
+    def test_none(self):
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.ArgSort(None)
+        with self.assertRaises(TypeError):
+            dwave.optimization.mathematical.argsort(None)
 
 
 class TestBasicIndexing(utils.SymbolTests):
@@ -721,6 +777,11 @@ class TestBasicIndexing(utils.SymbolTests):
         model = Model()
         self.assertEqual(model.set(10)[::2].state_size(), 5 * 8)
 
+    @typing.no_type_check
+    def test_none(self):
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.BasicIndexing(None, 0)
+
 
 class TestBinaryExpressionOp(utils.SymbolTests):
     rng = np.random.default_rng(1)
@@ -795,6 +856,20 @@ class TestBinaryExpressionOp(utils.SymbolTests):
         model.states.resize(1)
 
         np.testing.assert_array_equal(2 * a_data, op_a.state())
+
+    @typing.no_type_check
+    def test_none(self):
+        model = Model()
+        x = model.constant([1, 2])
+
+        @dwave.optimization.expression
+        def expr(a, b):
+            return a + b
+
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.BinaryExpressionOp(expr, None, x)
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.BinaryExpressionOp(expr, x, None)
 
 
 class TestBinaryVariable(utils.SymbolTests):
@@ -1095,6 +1170,11 @@ class TestBinaryVariable(utils.SymbolTests):
             with self.assertRaises(ValueError):
                 x.set_state(0, [0, 1, 2])
 
+    @typing.no_type_check
+    def test_none(self):
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.BinaryVariable(None)
+
 
 class TestBroadcastTo(utils.SymbolTests):
     def generate_symbols(self):
@@ -1157,6 +1237,11 @@ class TestBroadcastTo(utils.SymbolTests):
         dwave.optimization.broadcast_to(x, (10, 5))
         self.assertEqual(model.num_symbols(), 2)
         self.assertEqual(model.state_size(), x.state_size())
+
+    @typing.no_type_check
+    def test_none(self):
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.BroadcastTo(None, (2,))
 
 
 class TestBSpline(utils.SymbolTests):
@@ -1224,6 +1309,11 @@ class TestBSpline(utils.SymbolTests):
                 ("bspline node only interpolates inside the base interval: 2.000000 to 4.000000"),
             ):
                 bspline(x, k, t, c)
+
+    @typing.no_type_check
+    def test_none(self):
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.BSpline(None, 1, [0, 1], [1])
 
 
 class TestConcatenate(utils.SymbolTests):
@@ -1296,6 +1386,13 @@ class TestConcatenate(utils.SymbolTests):
                 ValueError, r"^axis 3 is out of bounds for array of dimension 3"
             ):
                 dwave.optimization.symbols.Concatenate((A, B), axis)
+
+    @typing.no_type_check
+    def test_none(self):
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.Concatenate(None)
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.Concatenate([None])
 
 
 class TestConstant(utils.SymbolTests):
@@ -1502,6 +1599,11 @@ class TestConstant(utils.SymbolTests):
         self.assertEqual(z.shape(), (4, 2))
         self.assertNotEqual(x.id(), z.id())
 
+    @typing.no_type_check
+    def test_none(self):
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.Constant(None, [1, 2])
+
 
 class TestCopy(utils.SymbolTests):
     def generate_symbols(self):
@@ -1520,6 +1622,11 @@ class TestCopy(utils.SymbolTests):
         model.states.resize(1)
         with model.lock():
             np.testing.assert_array_equal(copy.state(), np.arange(25).reshape(5, 5)[::2, 1:4])
+
+    @typing.no_type_check
+    def test_none(self):
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.Copy(None)
 
 
 class TestCos(utils.UnaryOpTests):
@@ -1661,6 +1768,13 @@ class TestDisjointBitSetsVariable(utils.SymbolTests):
         np.testing.assert_array_equal(ys[1].state(1), [0, 0, 1, 1, 0])
         np.testing.assert_array_equal(ys[2].state(1), [0, 0, 0, 0, 1])
 
+    @typing.no_type_check
+    def test_none(self):
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.DisjointBitSets(None, 5, 2)
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.DisjointBitSet(None, 0)
+
 
 class TestDisjointCover(utils.SymbolTests):
     def generate_symbols(self):
@@ -1726,6 +1840,13 @@ class TestDisjointCover(utils.SymbolTests):
             x.set_state(0, [])
             expected = np.array([1.0])
             np.testing.assert_array_almost_equal(cover.state(0), expected)
+
+    @typing.no_type_check
+    def test_none(self):
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.IsDisjointCover(None, 3)
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.IsDisjointCover([None], 3)
 
 
 class TestDisjointListsVariable(utils.SymbolTests):
@@ -1893,6 +2014,13 @@ class TestDisjointListsVariable(utils.SymbolTests):
         np.testing.assert_array_equal(d1.state(1), [2])
         np.testing.assert_array_equal(d2.state(1), [3, 4])
 
+    @typing.no_type_check
+    def test_none(self):
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.DisjointLists(None, 5, 2)
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.DisjointList(None, 0)
+
 
 class TestDivide(utils.BinaryOpTests):
     def assertDictSuperset(self, super, sub):
@@ -2048,6 +2176,25 @@ class TestDivide(utils.BinaryOpTests):
             a // b  # ty: ignore[unsupported-operator]
 
 
+class TestEqual(utils.SymbolTests):
+    def generate_symbols(self):
+        model = Model()
+        a = model.constant(5)
+        b = model.constant(5)
+        eq = a == b
+        model.lock()
+        yield eq
+
+    @typing.no_type_check
+    def test_none(self):
+        model = Model()
+        x = model.constant(1)
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.Equal(None, x)
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.Equal(x, None)
+
+
 class TestExp(utils.SymbolTests):
     def generate_symbols(self):
         model = Model()
@@ -2072,6 +2219,11 @@ class TestExp(utils.SymbolTests):
             model.lock()
             model.states.resize(1)
             self.assertEqual(exp_node.state(), numpy_outputs[i])
+
+    @typing.no_type_check
+    def test_none(self):
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.Exp(None)
 
 
 class TestExpit(utils.SymbolTests):
@@ -2111,6 +2263,11 @@ class TestExpit(utils.SymbolTests):
                 expit_node.state(), scipy_expit_output[i]
             )  # confirm consistency with SciPy expit
 
+    @typing.no_type_check
+    def test_none(self):
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.Expit(None)
+
 
 class TestExtract(utils.SymbolTests):
     def generate_symbols(self):
@@ -2137,6 +2294,15 @@ class TestExtract(utils.SymbolTests):
         with self.assertRaises(ValueError):
             # wrong shape
             dwave.optimization.extract(model.binary(4), arr)
+
+    @typing.no_type_check
+    def test_none(self):
+        model = Model()
+        x = model.constant([1, 2, 3])
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.Extract(None, x)
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.Extract(x, None)
 
 
 class TestInput(utils.SymbolTests):
@@ -2270,6 +2436,11 @@ class TestInput(utils.SymbolTests):
             model.input(lower_bound=100, upper_bound=-100)
         with self.assertRaises(ValueError):
             model.input(lower_bound=0.1, upper_bound=0.9, integral=True)
+
+    @typing.no_type_check
+    def test_none(self):
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.Input(None)
 
 
 class TestIntegerVariable(utils.SymbolTests):
@@ -2537,6 +2708,11 @@ class TestIntegerVariable(utils.SymbolTests):
             x.set_state(0, [-0.5, -0.75, -0.5, -1.0, -0.1])
             np.testing.assert_array_equal(x.state(), [0, 0, 0, -1, 0])
 
+    @typing.no_type_check
+    def test_none(self):
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.IntegerVariable(None)
+
 
 class TestIsIn(utils.SymbolTests):
     def generate_symbols(self):
@@ -2567,6 +2743,15 @@ class TestIsIn(utils.SymbolTests):
         with model.lock():
             expected = np.array([1.0, 1.0, 0.0, 0.0])
             np.testing.assert_array_almost_equal(contains.state(0), expected)
+
+    @typing.no_type_check
+    def test_none(self):
+        model = Model()
+        x = model.constant([1, 2, 3])
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.IsIn(None, x)
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.IsIn(x, None)
 
 
 class TestLessEqual(utils.SymbolTests):
@@ -2619,6 +2804,15 @@ class TestLessEqual(utils.SymbolTests):
 
         with self.assertRaises(ValueError):
             a <= b  # noqa: B015
+
+    @typing.no_type_check
+    def test_none(self):
+        model = Model()
+        x = model.constant(1)
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.LessEqual(None, x)
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.LessEqual(x, None)
 
 
 class TestListVariable(utils.SymbolTests):
@@ -2775,6 +2969,11 @@ class TestListVariable(utils.SymbolTests):
         self.assertFalse(x.has_state(0))
         np.testing.assert_array_equal(x.state(1), [4, 1, 0, 2, 3])
 
+    @typing.no_type_check
+    def test_none(self):
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.ListVariable(None, 5, 0, 5)
+
 
 class TestLog(utils.SymbolTests):
     def generate_symbols(self):
@@ -2805,6 +3004,11 @@ class TestLog(utils.SymbolTests):
             model.states.resize(1)
             # confirm consistency with numpy log
             self.assertEqual(log_node.state(), numpy_log_output[i])
+
+    @typing.no_type_check
+    def test_none(self):
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.Log(None)
 
 
 class TestLogical(utils.UnaryOpTests):
@@ -3055,6 +3259,17 @@ class TestLinearProgram(utils.SymbolTests):
         model.states.resize(1)
         self.assertFalse(success.state())
 
+    @typing.no_type_check
+    def test_none(self):
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.LinearProgram(None)
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.LinearProgramFeasible(None)
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.LinearProgramObjectiveValue(None)
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.LinearProgramSolution(None)
+
 
 class TestMatrixMultiply(utils.SymbolTests):
     def generate_symbols(self):
@@ -3261,6 +3476,15 @@ class TestMatrixMultiply(utils.SymbolTests):
     def _shaped_range(*shape):
         return np.arange(np.prod(shape)).reshape(shape)
 
+    @typing.no_type_check
+    def test_none(self):
+        model = Model()
+        x = model.constant([1, 2, 3])
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.MatrixMultiply(None, x)
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.MatrixMultiply(x, None)
+
 
 class TestMax(utils.ReduceTests):
     empty_requires_initial = True
@@ -3333,6 +3557,15 @@ class TestMaximum(utils.SymbolTests):
 
         np.testing.assert_array_equal(m.state(0), np.arange(5, 10))
 
+    @typing.no_type_check
+    def test_none(self):
+        model = Model()
+        x = model.constant(1)
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.Maximum(None, x)
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.Maximum(x, None)
+
 
 class TestMean(utils.SymbolTests):
     def generate_symbols(self):
@@ -3359,6 +3592,11 @@ class TestMean(utils.SymbolTests):
         model.states.resize(1)
         with model.lock():
             np.testing.assert_array_equal(mean.state(0), np.array([2.75]))
+
+    @typing.no_type_check
+    def test_none(self):
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.Mean(None)
 
 
 class TestMin(utils.ReduceTests):
@@ -3431,6 +3669,15 @@ class TestMinimum(utils.SymbolTests):
         model.lock()
 
         np.testing.assert_array_equal(m.state(0), x.state(0))
+
+    @typing.no_type_check
+    def test_none(self):
+        model = Model()
+        x = model.constant(1)
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.Minimum(None, x)
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.Minimum(x, None)
 
 
 class TestModule(unittest.TestCase):
@@ -3567,6 +3814,15 @@ class TestMultiply(utils.SymbolTests):
         with self.assertRaises(ValueError):
             a * b
 
+    @typing.no_type_check
+    def test_none(self):
+        model = Model()
+        x = model.constant(1)
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.Multiply(None, x)
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.Multiply(x, None)
+
 
 class TestNaryAdd(utils.NaryOpTests):
     def op(self, *xs):
@@ -3683,6 +3939,20 @@ class TestNaryExpressionOp(utils.SymbolTests):
         model.states.resize(1)
 
         np.testing.assert_array_equal(2 * a_data, op_a.state())
+
+    @typing.no_type_check
+    def test_none(self):
+        model = Model()
+        x = model.constant([1, 2])
+
+        @dwave.optimization.expression
+        def expr(a, b):
+            return a + b
+
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.NaryExpressionOp(expr, (None, x))
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.NaryExpressionOp(expr, (x, None))
 
 
 class TestNaryMaximum(utils.NaryOpTests):
@@ -3887,6 +4157,11 @@ class TestPartialProd(utils.SymbolTests):
             ax.state(0), np.prod(np.arange(125).reshape((5, 5, 5))[:, [0, 4, 1, 3, 2], :], axis=1)
         )
 
+    @typing.no_type_check
+    def test_none(self):
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.PartialProd(None)
+
 
 class TestPartialSum(utils.SymbolTests):
     def generate_symbols(self):
@@ -3942,6 +4217,11 @@ class TestPartialSum(utils.SymbolTests):
             ax.state(0), np.sum(np.arange(125).reshape((5, 5, 5))[:, [0, 4, 1, 3, 2], :], axis=1)
         )
 
+    @typing.no_type_check
+    def test_none(self):
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.PartialSum(None)
+
 
 class TestPermutation(utils.SymbolTests):
     def generate_symbols(self):
@@ -3973,6 +4253,16 @@ class TestPermutation(utils.SymbolTests):
 
         self.assertNotIsInstance(b[x, :][:, x], Permutation)
         self.assertNotIsInstance(b[:, x][x, :], Permutation)
+
+    @typing.no_type_check
+    def test_none(self):
+        model = Model()
+        c = model.constant([1, 2, 3])
+        lv = model.list(3)
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.Permutation(None, lv)
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.Permutation(c, None)
 
 
 class TestProd(utils.ReduceTests):
@@ -4066,6 +4356,19 @@ class TestPut(utils.SymbolTests):
         values = model.constant([0, 1, 2])
         with self.assertRaises(IndexError):
             put(array, indices, values)
+
+    @typing.no_type_check
+    def test_none(self):
+        model = Model()
+        x = model.constant([1, 2, 3])
+        idx = model.constant([0, 1])
+        val = model.constant([4, 5])
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.Put(None, idx, val)
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.Put(x, None, val)
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.Put(x, idx, None)
 
 
 class TestQuadraticModel(utils.SymbolTests):
@@ -4167,6 +4470,11 @@ class TestQuadraticModel(utils.SymbolTests):
 
         self.assertEqual(model.num_nodes(), 2)
 
+    @typing.no_type_check
+    def test_none(self):
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.QuadraticModel(None, {})
+
 
 class TestReshape(utils.SymbolTests):
     def generate_symbols(self):
@@ -4226,6 +4534,11 @@ class TestReshape(utils.SymbolTests):
                 np.arange(20).reshape(4, 5)[::2, :].reshape(5, 2),
             )
 
+    @typing.no_type_check
+    def test_none(self):
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.Reshape(None, (2,))
+
 
 class TestResize(utils.SymbolTests):
     def generate_symbols(self):
@@ -4254,6 +4567,11 @@ class TestResize(utils.SymbolTests):
             s.set_state(0, list(reversed(range(10))))
             np.testing.assert_array_equal(s_2x2.state(), [[9, 8], [7, 6]])
             np.testing.assert_array_equal(s_5.state(), [9, 8, 7, 6, 5])
+
+    @typing.no_type_check
+    def test_none(self):
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.Resize(None, (2,))
 
 
 class TestRint(utils.SymbolTests):
@@ -4298,6 +4616,11 @@ class TestRint(utils.SymbolTests):
         self.assertEqual(six.state(0), 6)
         self.assertEqual(twelve.state(0), 12)
         self.assertEqual(sixteen.state(0), 16)
+
+    @typing.no_type_check
+    def test_none(self):
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.Rint(None)
 
 
 class TestRoll(utils.SymbolTests):
@@ -4359,6 +4682,11 @@ class TestRoll(utils.SymbolTests):
         with self.assertRaises(ValueError):
             roll(x, shift=1, axis=[1])
 
+    @typing.no_type_check
+    def test_none(self):
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.Roll(None, 1)
+
 
 class TestSin(utils.UnaryOpTests):
     def op(self, x):
@@ -4394,6 +4722,11 @@ class TestSoftMax(utils.SymbolTests):
         with model.lock():
             expected = np.array([0.0139628680773, 0.012634125499, 0.5110163194015, 0.4623866870215])
             np.testing.assert_array_almost_equal(sm.state(0), expected)
+
+    @typing.no_type_check
+    def test_none(self):
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.SoftMax(None)
 
 
 class TestBinCount(utils.SymbolTests):
@@ -4433,6 +4766,11 @@ class TestBinCount(utils.SymbolTests):
             expected = np.array([0.0, 2.0, 0.0, 0.0, 1.0, 0.0, 1.0])
             np.testing.assert_array_almost_equal(bc.state(0), expected)
 
+    @typing.no_type_check
+    def test_none(self):
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.BinCount(None)
+
 
 class TestSquare(utils.UnaryOpTests):
     def op(self, x):
@@ -4470,6 +4808,11 @@ class TestSquareRoot(utils.SymbolTests):
         model = Model()
         neg_one = model.constant(-1)
         self.assertRaises(ValueError, sqrt, neg_one)
+
+    @typing.no_type_check
+    def test_none(self):
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.SquareRoot(None)
 
 
 class TestSetVariable(utils.SymbolTests):
@@ -4598,6 +4941,11 @@ class TestSetVariable(utils.SymbolTests):
         self.assertFalse(x.has_state(0))
         np.testing.assert_array_equal(x.state(1), [4, 1])
 
+    @typing.no_type_check
+    def test_none(self):
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.SetVariable(None, 5, 0, 5)
+
 
 class TestSize(utils.SymbolTests):
     def generate_symbols(self):
@@ -4634,6 +4982,11 @@ class TestSize(utils.SymbolTests):
 
         with model.lock():
             self.assertEqual(length.state(), 1)
+
+    @typing.no_type_check
+    def test_none(self):
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.Size(None)
 
 
 class TestSubtract(utils.BinaryOpTests):
@@ -4811,6 +5164,11 @@ class TestTranspose(utils.SymbolTests):
             expected = np.array([[0, 3], [1, 4], [2, 5]])
             np.testing.assert_array_almost_equal(transpose.state(0), expected)
 
+    @typing.no_type_check
+    def test_none(self):
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.Transpose(None)
+
 
 class TestUnaryExpressionOp(utils.SymbolTests):
     rng = np.random.default_rng(1)
@@ -4882,6 +5240,15 @@ class TestUnaryExpressionOp(utils.SymbolTests):
 
         np.testing.assert_array_equal(a_data + 1, op_a.state())
 
+    @typing.no_type_check
+    def test_none(self):
+        @dwave.optimization.expression
+        def expr(a):
+            return a + 1
+
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.UnaryExpressionOp(expr, None)
+
 
 class TestWhere(utils.SymbolTests):
     def generate_symbols(self):
@@ -4911,6 +5278,18 @@ class TestWhere(utils.SymbolTests):
         with self.assertRaises(ValueError):
             # wrong shape
             dwave.optimization.where(model.binary(3), x, y)
+
+    @typing.no_type_check
+    def test_none(self):
+        model = Model()
+        x = model.constant([1, 2, 3])
+        y = model.constant([4, 5, 6])
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.Where(None, x, y)
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.Where(x, None, y)
+        with self.assertRaises(TypeError):
+            dwave.optimization.symbols.Where(x, y, None)
 
 
 class TestXor(utils.BinaryOpTests):

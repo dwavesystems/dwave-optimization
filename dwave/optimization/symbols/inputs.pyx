@@ -44,7 +44,7 @@ cdef class Input(ArraySymbol):
 
     def __init__(
         self,
-        model,
+        Model model not None,
         shape=None,
         lower_bound=None,
         upper_bound=None,
@@ -52,10 +52,8 @@ cdef class Input(ArraySymbol):
     ):
         cdef vector[Py_ssize_t] vshape = as_cppshape(tuple() if shape is None else shape)
 
-        cdef Model cygraph = model
-
         # Get an observing pointer to the C++ InputNode
-        self.ptr = cygraph._graph.emplace_node[InputNode](
+        self.ptr = model._graph.emplace_node[InputNode](
             vshape,
             optional[double](nullopt) if lower_bound is None else optional[double](<double>lower_bound),
             optional[double](nullopt) if upper_bound is None else optional[double](<double>upper_bound),

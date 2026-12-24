@@ -21,7 +21,7 @@ from dwave.optimization.libcpp.nodes.testing cimport ArrayValidationNode
 
 
 cdef class _ArrayValidation(Symbol):
-    def __init__(self, ArraySymbol array_node):
+    def __init__(self, ArraySymbol array_node not None):
         cdef Model model = array_node.model
 
         cdef ArrayValidationNode* ptr = model._graph.emplace_node[ArrayValidationNode](

@@ -87,7 +87,7 @@ class _UnaryOpSymbol(ArraySymbol):
 
         cls._node_type = node_type
 
-    def __init__(self, ArraySymbol x):
+    def __init__(self, ArraySymbol x not None):
         cdef Model model = x.model
         cdef _UnaryOpNodeType node_type = self._node_type
 

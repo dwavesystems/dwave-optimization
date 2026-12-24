@@ -68,7 +68,7 @@ class _ReduceSymbol(ArraySymbol):
         cls._node_type = node_type
         cls._default_initial = default_initial
 
-    def __init__(self, ArraySymbol array, *, axis=None, initial=_NoValue):
+    def __init__(self, ArraySymbol array not None, *, axis=None, initial=_NoValue):
         cdef Model model = array.model
 
         # Convert the kwargs into something that can be understood by C++

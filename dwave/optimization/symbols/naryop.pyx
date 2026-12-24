@@ -50,14 +50,18 @@ cdef class NaryAdd(ArraySymbol):
         if len(inputs) == 0:
             raise TypeError("must have at least one predecessor node")
 
-        cdef Model model = inputs[0].model
+        cdef Model model = None
         cdef vector[ArrayNode*] cppinputs
 
         cdef ArraySymbol array
         for node in inputs:
-            if node.model != model:
+            if not isinstance(node, ArraySymbol):
+                raise TypeError("all predecessors must be ArraySymbols")
+            array = <ArraySymbol>node
+            if model is None:
+                model = array.model
+            elif array.model != model:
                 raise ValueError("all predecessors must be from the same model")
-            array = <ArraySymbol?>node
             cppinputs.push_back(array.array_ptr)
 
         self.ptr = model._graph.emplace_node[NaryAddNode](cppinputs)
@@ -105,14 +109,18 @@ cdef class NaryMaximum(ArraySymbol):
         if len(inputs) == 0:
             raise TypeError("must have at least one predecessor node")
 
-        cdef Model model = inputs[0].model
+        cdef Model model = None
         cdef vector[ArrayNode*] cppinputs
 
         cdef ArraySymbol array
         for node in inputs:
-            if node.model != model:
+            if not isinstance(node, ArraySymbol):
+                raise TypeError("all predecessors must be ArraySymbols")
+            array = <ArraySymbol>node
+            if model is None:
+                model = array.model
+            elif array.model != model:
                 raise ValueError("all predecessors must be from the same model")
-            array = <ArraySymbol?>node
             cppinputs.push_back(array.array_ptr)
 
         cdef NaryMaximumNode* ptr = model._graph.emplace_node[NaryMaximumNode](cppinputs)
@@ -134,14 +142,18 @@ cdef class NaryMinimum(ArraySymbol):
         if len(inputs) == 0:
             raise TypeError("must have at least one predecessor node")
 
-        cdef Model model = inputs[0].model
+        cdef Model model = None
         cdef vector[ArrayNode*] cppinputs
 
         cdef ArraySymbol array
         for node in inputs:
-            if node.model != model:
+            if not isinstance(node, ArraySymbol):
+                raise TypeError("all predecessors must be ArraySymbols")
+            array = <ArraySymbol>node
+            if model is None:
+                model = array.model
+            elif array.model != model:
                 raise ValueError("all predecessors must be from the same model")
-            array = <ArraySymbol?>node
             cppinputs.push_back(array.array_ptr)
 
         cdef NaryMinimumNode* ptr = model._graph.emplace_node[NaryMinimumNode](cppinputs)
@@ -163,14 +175,18 @@ cdef class NaryMultiply(ArraySymbol):
         if len(inputs) == 0:
             raise TypeError("must have at least one predecessor node")
 
-        cdef Model model = inputs[0].model
+        cdef Model model = None
         cdef vector[ArrayNode*] cppinputs
 
         cdef ArraySymbol array
         for node in inputs:
-            if node.model != model:
+            if not isinstance(node, ArraySymbol):
+                raise TypeError("all predecessors must be ArraySymbols")
+            array = <ArraySymbol>node
+            if model is None:
+                model = array.model
+            elif array.model != model:
                 raise ValueError("all predecessors must be from the same model")
-            array = <ArraySymbol?>node
             cppinputs.push_back(array.array_ptr)
 
         self.ptr = model._graph.emplace_node[NaryMultiplyNode](cppinputs)

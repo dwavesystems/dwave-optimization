@@ -104,7 +104,7 @@ cdef class IsIn(ArraySymbol):
 
     .. versionadded:: 0.6.8
     """
-    def __init__(self, ArraySymbol element, ArraySymbol test_elements):
+    def __init__(self, ArraySymbol element not None, ArraySymbol test_elements not None):
         cdef Model model = element.model
 
         if element.model is not test_elements.model:

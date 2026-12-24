@@ -58,7 +58,7 @@ cdef class Constant(ArraySymbol):
 
         :class:`~dwave.optimization.symbols.Input`
     """
-    def __init__(self, Model model, array_like):
+    def __init__(self, Model model not None, array_like):
         # In the future we won't need to be contiguous, but we do need to be right now
         array = np.asarray_chkfinite(array_like, dtype=np.double, order="C")
 

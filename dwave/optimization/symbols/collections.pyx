@@ -47,7 +47,7 @@ cdef class DisjointBitSet(ArraySymbol):
 
         :class:`.DisjointBitSets`
     """
-    def __init__(self, DisjointBitSets parent, Py_ssize_t set_index):
+    def __init__(self, DisjointBitSets parent not None, Py_ssize_t set_index):
         if set_index < 0 or set_index >= parent.num_disjoint_sets():
             raise ValueError(
                 "`set_index` must be less than the number of disjoint sets of the parent"
@@ -159,7 +159,7 @@ cdef class DisjointBitSets(Symbol):
         :class:`.DisjointLists`, :class:`.ListVariable`, :class:`.SetVariable`
     """
     def __init__(
-        self, Model model, Py_ssize_t primary_set_size, Py_ssize_t num_disjoint_sets
+        self, Model model not None, Py_ssize_t primary_set_size, Py_ssize_t num_disjoint_sets
     ):
         # Get an observing pointer to the node
         self.ptr = model._graph.emplace_node[DisjointBitSetsNode](
@@ -351,7 +351,7 @@ cdef class DisjointList(ArraySymbol):
 
         :class:`.DisjointLists`
     """
-    def __init__(self, DisjointLists parent, Py_ssize_t list_index):
+    def __init__(self, DisjointLists parent not None, Py_ssize_t list_index):
         if list_index < 0 or list_index >= parent.num_disjoint_lists():
             raise IndexError(
                 "`list_index` must be less than the number of disjoint sets of the parent"
@@ -464,7 +464,7 @@ cdef class DisjointLists(Symbol):
         :class:`.DisjointBitSets`, :class:`.ListVariable`, :class:`.SetVariable`
     """
     def __init__(
-        self, Model model, Py_ssize_t primary_set_size, Py_ssize_t num_disjoint_lists
+        self, Model model not None, Py_ssize_t primary_set_size, Py_ssize_t num_disjoint_lists
     ):
         # Get an observing pointer to the node
         self.ptr = model._graph.emplace_node[DisjointListsNode](
@@ -678,7 +678,7 @@ cdef class ListVariable(ArraySymbol):
 
         :class:`.DisjointBitSets`, :class:`.DisjointLists`, :class:`.SetVariable`
     """
-    def __init__(self, Model model, Py_ssize_t n, Py_ssize_t min_size, Py_ssize_t max_size):
+    def __init__(self, Model model not None, Py_ssize_t n, Py_ssize_t min_size, Py_ssize_t max_size):
         self.ptr = model._graph.emplace_node[ListNode](n, min_size, max_size)
 
         self.initialize_arraynode(model, self.ptr)
@@ -777,7 +777,7 @@ cdef class SetVariable(ArraySymbol):
         :class:`.DisjointBitSets`, :class:`.DisjointLists`,
         :class:`.ListVariable`
     """
-    def __init__(self, Model model, Py_ssize_t n, Py_ssize_t min_size, Py_ssize_t max_size):
+    def __init__(self, Model model not None, Py_ssize_t n, Py_ssize_t min_size, Py_ssize_t max_size):
         self.ptr = model._graph.emplace_node[SetNode](n, min_size, max_size)
         self.initialize_arraynode(model, self.ptr)
 

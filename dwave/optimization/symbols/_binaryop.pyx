@@ -83,7 +83,7 @@ class _BinaryOpSymbol(ArraySymbol):
 
         cls._node_type = node_type
 
-    def __init__(self, ArraySymbol lhs, ArraySymbol rhs):
+    def __init__(self, ArraySymbol lhs not None, ArraySymbol rhs not None):
         if lhs.model is not rhs.model:
             raise ValueError("lhs and rhs do not share the same underlying model")
 
