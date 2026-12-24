@@ -1,0 +1,7 @@
+---
+fixes:
+  - |
+    Fix symbol constructors to raise ``TypeError`` instead of segfaulting or
+    raising ``AttributeError`` when ``None`` is passed for a required
+    ``Model``, ``Symbol``, or ``ArraySymbol`` argument.
+    See `#719 <https://github.com/dwavesystems/dwave-optimization/issues/719>`_.
