@@ -62,6 +62,10 @@ ENV/
 # IDEs/editors
 .vscode/
 
+# Local editor/LSP config
+.clangd
+pyrightconfig.json
+
 # dwave-optimization stuff
 tests/cpp/.deps/*.d
 dwave/optimization/*.cpp
