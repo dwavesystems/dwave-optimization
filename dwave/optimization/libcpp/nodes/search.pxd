@@ -19,5 +19,4 @@ from dwave.optimization.libcpp.graph cimport ArrayNode
 
 cdef extern from "dwave-optimization/nodes/search.hpp" namespace "dwave::optimization" nogil:
     cdef cppclass ArgMaxNode(ArrayNode):
-        ArgMaxNode(ArrayNode*, optional[Py_ssize_t]) except +
         optional[Py_ssize_t] axis() const
