@@ -30,7 +30,7 @@
 namespace dwave::optimization {
 namespace {
 std::optional<ssize_t> normalize_axis(const Array* array_ptr, std::optional<ssize_t> axis) {
-    if (!axis) return std::nullopt;
+    if (not axis) return std::nullopt;
 
     const ssize_t ndim = array_ptr->ndim();
     if (*axis < -ndim or ndim <= *axis) {
@@ -44,7 +44,7 @@ std::optional<ssize_t> normalize_axis(const Array* array_ptr, std::optional<ssiz
 }
 
 std::vector<ssize_t> argmax_shape(const Array* array_ptr, std::optional<ssize_t> axis) {
-    if (!axis) return {};
+    if (not axis) return {};
 
     const ssize_t dim = *normalize_axis(array_ptr, axis);
     if (array_ptr->dynamic() and dim != 0) {
@@ -63,7 +63,7 @@ ValuesInfo values_info(const Array* array_ptr, std::optional<ssize_t> axis) {
 
     ssize_t length = sizeinfo.max.value_or(std::numeric_limits<ssize_t>::max());
     if (axis) {
-        if (!array_ptr->dynamic()) {
+        if (not array_ptr->dynamic()) {
             length = array_ptr->shape()[*axis];
         } else if (sizeinfo.max) {
             // Axis 0 is the only supported search axis for dynamic arrays.
@@ -110,7 +110,7 @@ ArgMaxNode::Indexing::Indexing(std::span<const ssize_t> shape, std::optional<ssi
     :
     n(axis ? shape[*axis] : Array::shape_to_size(shape)),
     inner(axis ? Array::shape_to_size(shape.subspan(*axis + 1)) : 1),
-    single_outer(!axis || *axis == 0) {}
+    single_outer(not axis or *axis == 0) {}
 
 ArgMaxNode::ArgMaxNode(ArrayNode* array_ptr, std::optional<ssize_t> axis) :
     ArrayOutputMixin(argmax_shape(array_ptr, axis)),
@@ -192,8 +192,8 @@ void ArgMaxNode::propagate(State& state) const {
         if (k != data->get(out)) {
             if (update.index >= size) continue;  // Removed non-winner
             const double value = values[update.index];
-            if (value < data->maxima.get(out) ||
-                (value == data->maxima.get(out) && k > data->get(out))) {
+            if (value < data->maxima.get(out) or
+                (value == data->maxima.get(out) and k > data->get(out))) {
                 continue;
             }
         }
